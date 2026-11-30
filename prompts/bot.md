@@ -42,7 +42,7 @@
 
 ## שלב 4: סיכומי הקלטות מ-Panopto (רק לקורסים עם autoSummaries: true)
 אם באוסף courses אין אף קורס עם autoSummaries: true, דלג על השלב הזה.
-1. Panopto, בלי דפדפן: הרץ /usr/bin/python3 -I ~/.runi-desk/panopto.py login ואז /usr/bin/python3 -I ~/.runi-desk/panopto.py sessions 60 (מחזיר JSON של id, name, folder, start, dur). אם login נכשל, הרץ פעם אחת panopto.py find ואז login שוב; אם עדיין נכשל, כתוב ב-message של system/status "Panopto לא זמין כרגע" והמשך לשלב 5.
+1. Panopto, בלי דפדפן: הרץ /usr/bin/python3 -I ~/.runi-desk/panopto.py login ואז /usr/bin/python3 -I ~/.runi-desk/panopto.py sessions 500 (מחזיר JSON של id, name, folder, start, dur, מכל הסמסטר; הרשימה ארוכה, לכן שמור אותה לקובץ זמני וסנן עם python רק את התיקיות של הקורסים המסומנים, באורך 1200 שניות ומעלה, ואל תדפיס את כולה). אם login נכשל, הרץ פעם אחת panopto.py find ואז login שוב; אם עדיין נכשל, כתוב ב-message של system/status "Panopto לא זמין כרגע" והמשך לשלב 5.
    שים לב: start בפורמט /Date(ms)/ ומציין שעון ישראל. התאמת תיקייה לקורס לפי מספר הקורס (השדה code במסמך הקורס) או מספר הקטלוג בשם התיקייה. התעלם מתיקיות של שנים קודמות.
 2. הקלטה חדשה = משויכת לקורס עם autoSummaries: true, באורך 20 דקות לפחות (dur בשניות), שייכת לקבוצות של {{STUDENT_NAME}} (למטה), ואין עדיין summaries עם panoptoId שלה.
    הקבוצות:

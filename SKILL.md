@@ -86,7 +86,7 @@ Each lesson: `{day: 0-6 (0 = Sunday), start: "HH:MM", end: "HH:MM", type: "הר�
 ## Step 6 - Publish the site
 
 1. Copy the `site/` folder from this skill into the working directory.
-2. Publish with the Artifact tool: `file_path` = the copied `index.html`, `root` = the copied site folder, `files` = every other file in it mapped to the same relative path (`css/...`, `js/...`, `img/...`). `icon`: `book`. `title`: `שולחן הלמידה`.
+2. Publish with the Artifact tool: `file_path` = the copied `index.html`, `root` = the copied site folder, `files` = every other file in it mapped to the same relative path (`dist/...`, `img/...`; the sources are in `src/` and are not published). `icon`: `book`. `title`: `שולחן הלמידה`.
    `capabilities`: `{"db": {}, "sample": {}}`, and add `"mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}` only if that connector is connected.
 3. Keep the artifact URL as `ARTIFACT_URL`.
 
