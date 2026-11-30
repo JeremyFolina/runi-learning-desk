@@ -158,6 +158,7 @@
         ${SH.ui.statusAlert()}
         ${SH.ui.banner()}
         ${SH.ui.search()}
+        ${U.withIll(SH.ui.moodleAsk(), "ask")}
         ${U.withIll(SH.ui.today(), "cafe")}
         ${myCourses()}
         ${U.withIll(SH.ui.gcal(), "calendar")}

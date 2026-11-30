@@ -10,7 +10,7 @@
   // ---------- routing (bare #tokens only) ----------
   function fromHash() {
     const h = (location.hash || "").slice(1);
-    if (h === "general") v.page = "general";
+    if (h === "general" || h === "ask") v.page = h;
     else if (h.startsWith("c-")) {
       v.page = "course";
       v.courseId = h.slice(2);

@@ -174,6 +174,15 @@
       }
     },
 
+    // packed Moodle texts, read when a question is asked
+    async library(where) {
+      if (!db) return [];
+      let q = db.collection("library");
+      Object.entries(where).forEach(([k, val]) => (q = q.where(k, "==", val)));
+      const snap = await q.limit(200).get();
+      return snap.docs.map((d) => d.data());
+    },
+
     async allSources() {
       if (!db) return [];
       try {

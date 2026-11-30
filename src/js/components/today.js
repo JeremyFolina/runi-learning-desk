@@ -48,6 +48,7 @@
         title: e.title,
         sub: [e.type, e.room].filter(Boolean).join(" · "),
         color: e.course ? e.course.color : e.uni ? "#5f7f86" : "#4285f4",
+        study: !!(e.course || e.uni),
       }));
     }
     return lessonsOn(date).map((l) => ({
@@ -56,17 +57,20 @@
       title: l.course.short || l.course.name,
       sub: [l.type, l.room].filter(Boolean).join(" · "),
       color: l.course.color,
+      study: true,
     }));
   }
 
-  // a daily break at the university (system/config lunchBreak, e.g. "13:00-13:45"): not study time
-  function breakSpan() {
+  // a daily break at the university (system/config lunchBreak, e.g. "13:00-13:45"): not study time.
+  // It belongs to study days only: on a day with no classes there is no break
+  function breakSpan(items) {
+    if (!items.some((x) => x.study)) return null;
     const m = /^(\d\d?:\d\d)\s*-\s*(\d\d?:\d\d)$/.exec(st.cfg("lunchBreak", ""));
     return m ? [U.toMin(m[1]), U.toMin(m[2])] : null;
   }
 
   function freeSlots(items) {
-    const busy = items.map((x) => [x.s, x.e]).concat(breakSpan() ? [breakSpan()] : []).sort((a, b) => a[0] - b[0]);
+    const busy = items.map((x) => [x.s, x.e]).concat(breakSpan(items) ? [breakSpan(items)] : []).sort((a, b) => a[0] - b[0]);
     let cursor = Math.max(DAY_START, Math.ceil(nowMin() / 15) * 15);
     const out = [];
     busy.forEach(([s, e]) => {
@@ -121,7 +125,7 @@
         return `<span class="tl-free" style="inset-inline-start:${pos(a)}%;width:${w}%" title="פנוי ${U.fromMin(a)}–${U.fromMin(b)}">${w > 6 ? `<em>פנוי${w > 11 ? ` · ${dur(b - a)}` : ""}</em>` : ""}</span>`;
       })
       .join("");
-    const BR = breakSpan();
+    const BR = breakSpan(items);
     const brk = BR ? `<span class="tl-break" style="inset-inline-start:${pos(BR[0])}%;width:${pos(BR[1]) - pos(BR[0])}%" title="הפסקה ${U.fromMin(BR[0])}–${U.fromMin(BR[1])}"><em>הפסקה</em></span>` : "";
     const blocks = items
       .filter((x) => x.e > DAY_START && x.s < DAY_END)

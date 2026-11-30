@@ -20,6 +20,7 @@ js/components/summaries.js
 js/components/exams.js
 js/components/flashcards.js
 js/components/ask.js
+js/components/moodleask.js
 js/components/enrich.js
 js/components/timer.js
 js/components/grades.js

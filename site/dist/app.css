@@ -4256,3 +4256,100 @@ h3 {
   animation-duration: 0.14s;
 }
 
+/* ---------- ask Moodle ---------- */
+.mk-home { display: grid; gap: 14px; }
+.mk-form { display: flex; gap: 10px; }
+.mk-form .inp { flex: 1; min-width: 0; }
+.mk-form.big .inp { font-size: 16px; padding: 12px 16px; border-radius: 12px; }
+.mk-form.big .btn { padding-inline: 22px; border-radius: 12px; }
+.mk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-chip {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  text-align: start;
+}
+.mk-chip:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mk-chip:focus-visible, .mk-src:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mk-page { max-width: 860px; padding-top: 28px; padding-bottom: 28px; }
+.mk-head { display: flex; align-items: center; gap: 20px; }
+.mk-head > div { flex: 1 1 180px; min-width: 0; }
+.mk-head h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); }
+.mk-head p { margin: 4px 0 0; }
+.mk-pic { width: 132px; height: auto; border-radius: 14px; flex: none; }
+.mk-turns { display: grid; gap: 28px; }
+.mk-turn { display: grid; gap: 12px; scroll-margin-top: 130px; }
+.mk-q {
+  justify-self: start;
+  max-width: 85%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 16px 4px 16px 16px;
+  background: var(--logo-bg);
+  color: var(--logo-fg);
+  font-weight: 500;
+}
+.mk-a {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.mk-a .md { border: 0; padding: 0; max-width: none; }
+.mk-a .md > :first-child { margin-top: 0; }
+.mk-a .md > :last-child { margin-bottom: 0; }
+.mk-a .md { overflow-wrap: anywhere; }
+.mk-ref { color: var(--accent); font-weight: 600; padding-inline: 2px; }
+.mk-srcs { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.mk-src {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: start;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+}
+a.mk-src, button.mk-src { cursor: pointer; }
+a.mk-src:hover .mk-src-t, button.mk-src:hover .mk-src-t { text-decoration: underline; }
+.mk-src b { color: var(--accent); min-width: 14px; }
+.mk-src-t { min-width: 0; overflow-wrap: anywhere; }
+.mk-err { margin: 0; color: var(--t-required); }
+.mk-dock {
+  position: sticky;
+  bottom: 0;
+  padding-block: 12px max(12px, env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+@media (max-width: 640px) {
+  .mk-head { flex-wrap: wrap; gap: 12px; }
+  .mk-pic { width: 88px; }
+  .mk-q { max-width: 100%; }
+}
+
+/* ---------- general page: the picture fills the whole banner, the title over it ---------- */
+.phead-full {
+  position: relative;
+  aspect-ratio: 2400 / 720;
+  min-height: 240px;
+  max-width: none;
+  background: #dee4d6;
+}
+.phead-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.phead-full .phead-in { position: relative; align-items: flex-start; padding-block: clamp(18px, 2.6vw, 40px) 0; }
+.phead-full h1 { color: #012b53; }
+.phead-full p { color: #31506b; }
+

@@ -3,7 +3,7 @@
 (function () {
   const U = SH.utils;
   const st = SH.store;
-  const MAX_CHARS = 180000;
+  const MAX_CHARS = 100000; // the model takes 256 KB, and a Hebrew letter is two bytes
   const view = (SH.view.ask = SH.view.ask || {});
   let ctl = null;
 
@@ -35,7 +35,7 @@
       .sort((a, b) => (+a.lesson || 0) - (+b.lesson || 0))
       .map((s) => `### סיכום שיעור ${s.lesson} (${s.date})\n${s.body}`);
     const srcs = (await st.sources(courseId)).map((s) => `### ${s.kind === "transcript" ? "תמלול" : "חומר קורס"}: ${s.title}${s.lesson ? ` (שיעור ${s.lesson})` : ""}\n${s.text}`);
-    let ctx = sums.join("\n\n");
+    let ctx = sums.join("\n\n").slice(-MAX_CHARS);
     for (const s of srcs) {
       if (ctx.length + s.length > MAX_CHARS) break;
       ctx += "\n\n" + s;

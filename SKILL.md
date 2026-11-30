@@ -39,7 +39,7 @@ Tell the student in 3-4 lines what they are getting. Then check:
 
 ## Step 2 - Install the helpers and the Moodle key
 
-1. Copy everything in `bin/` (`moodle.sh`, `moodle-file.sh`, `panopto.py`, `desk-update.sh`) to `~/.runi-desk/` (create it with mode 700; scripts mode 700). Copy this skill's `REPO` file to `~/.runi-desk/repo` and its `VERSION` file to `~/.runi-desk/version`.
+1. Copy everything in `bin/` (`moodle.sh`, `moodle-file.sh`, `panopto.py`, `moodle-sync.py`, `pdftext.py`, `desk-update.sh`) to `~/.runi-desk/` (create it with mode 700; scripts mode 700). Copy this skill's `REPO` file to `~/.runi-desk/repo` and its `VERSION` file to `~/.runi-desk/version`.
 2. Write the current Moodle address to `~/.runi-desk/moodle-base`, without a trailing slash: `https://moodle.runi.ac.il/<year>` (the academic year in Moodle's path, e.g. `2027`). If unsure, ask the student which year their Moodle shows in the address bar.
 3. The Moodle app key. The student does this themselves; you never see the key. Tell them, in Hebrew:
    1. Open in Chrome (sign in to Moodle if asked; if Chrome asks to open an app, cancel):
@@ -111,6 +111,15 @@ Remove the `[[IF_CALENDAR]]` / `[[/IF_CALENDAR]]` marker lines (keeping or delet
 Save the values for later updates in `~/.runi-desk/settings.json` (mode 600): `{"STUDENT_NAME": ..., "STUDENT_DESC": ..., "ARTIFACT_URL": ..., "MOODLE_USER_ID": ..., "TIMETABLE_CALENDAR_ID": "<id or empty>", "GROUP_RULES": ..., "SKIP_COURSES": ..., "DAILY_MAX": "5", "CALENDAR": true|false, "TASK_ID": "runi-desk"}`. It holds no key or password.
 
 Create it with `mcp__scheduled-tasks__create_scheduled_task`: taskId `runi-desk`, title `שולחן הלמידה: בוט Moodle (בוקר, צהריים, ערב)`, cron `30 7,13,19 * * *` (local time), the filled prompt.
+
+## Step 8b - Ask Moodle
+
+"שאל את המודל" answers from a library of everything on Moodle. `moodle-sync.py` collects it, the bot stores it in the `library` collection (bot step 5ב), and the site searches it. The files are packed text: never read them, only run and store.
+
+1. **Syllabi (optional, once per semester).** Official syllabi are on an open site, `https://syllabus.runi.ac.il/pdf/renderdocument?SectionIDC=<number>`, but the number appears only as a link on each Moodle course page. Ask the student whether to do this now. If yes: open `<MOODLE_BASE>/course/view.php?id=<moodleId>` in the built-in browser, make sure the pane is displayed, and ask them to sign in themselves. Never type credentials. Then, on the Moodle page, read the links whose address contains `SectionIDC` for each course (the course pages can be fetched from the page itself, same origin, read only). When a course has several numbers, the syllabi are for different groups: download each, and keep the one whose lecturer or tutor is the student's. Write `~/.runi-desk/syllabus-links.json` (mode 600): `{"<moodleId>": ["<SectionIDC>"], ...}`. Do not guess or try numbers that were not on the student's own course pages. Without this step everything else still works.
+2. **Own files (optional).** Anything the student puts in `~/.runi-desk/syllabi/<moodleId>/` (PDF, Word, text) is included too. Offer a friendlier folder of their choice with one subfolder per course, linked from there.
+3. **First collection.** Run `~/.runi-desk/moodle-sync.py <all moodleIds>` (several minutes, timeout 10 minutes), then store every id in `changed` as in bot step 5ב: `set` `library/<id>` from `~/.runi-desk/library/shards/<id>.json`, up to 4 per batch, and when all succeeded run `~/.runi-desk/moodle-sync.py --done`. A notice about base64 strings is expected; the text is compressed on purpose.
+4. Tell the student that each question uses their own plan's usage, and that the first one asks them to allow the site to ask Claude.
 
 ## Step 9 - First run and handover
 
