@@ -1,13 +1,13 @@
 ---
 name: runi-learning-desk
-description: Sets up "שולחן הלמידה" for a Reichman University (RUNI) student - a personal study site that collects Moodle announcements, deadlines, grades and course files three times a day, and can summarize Panopto lecture recordings for the courses the student switches on. Works without a browser sign-in, through the Moodle app key. Use when the student asks to install, set up, update or rebuild their learning desk, or to renew their Moodle key.
+description: Sets up "My Moodle" (formerly "שולחן הלמידה") for a Reichman University (RUNI) student - a personal study site that collects Moodle announcements, deadlines, grades and course files three times a day, and can summarize Panopto lecture recordings for the courses the student switches on. Works without a browser sign-in, through the Moodle app key. Use when the student asks to install, set up, update or rebuild their learning desk, or to renew their Moodle key.
 ---
 
-**Which part to follow:** a new install - steps 1 to 9. "תעדכן את שולחן הלמידה" or the site says there is an update - the section "Updating". A new Moodle key - step 2.3 only.
+**Which part to follow:** a new install - steps 1 to 9. "תעדכן את My Moodle" (or the old name, "תעדכן את שולחן הלמידה"), or the site says there is an update - the section "Updating". A new Moodle key - step 2.3 only.
 
 **If this skill is not installed yet** (the student pasted a GitHub link): run `mkdir -p ~/.runi-desk && T=$(mktemp -d) && curl -fsSL https://codeload.github.com/<owner>/<repo>/tar.gz/refs/heads/main | tar -xz -C "$T" --strip-components 1 && rm -rf ~/.claude/skills/runi-learning-desk && mkdir -p ~/.claude/skills && cp -R "$T" ~/.claude/skills/runi-learning-desk`, with owner/repo taken from the link, then read `~/.claude/skills/runi-learning-desk/SKILL.md` and follow it. Below, "this skill's folder" is `~/.claude/skills/runi-learning-desk`.
 
-# שולחן הלמידה - setup for a Reichman student
+# My Moodle - setup for a Reichman student
 
 This skill builds a personal study site for one Reichman student, plus one scheduled task that keeps it filled:
 
@@ -86,7 +86,7 @@ Each lesson: `{day: 0-6 (0 = Sunday), start: "HH:MM", end: "HH:MM", type: "הר�
 ## Step 6 - Publish the site
 
 1. Copy the `site/` folder from this skill into the working directory.
-2. Publish with the Artifact tool: `file_path` = the copied `index.html`, `root` = the copied site folder, `files` = every other file in it mapped to the same relative path (`dist/...`, `img/...`; the sources are in `src/` and are not published). `icon`: `book`. `title`: `שולחן הלמידה`.
+2. Publish with the Artifact tool: `file_path` = the copied `index.html`, `root` = the copied site folder, `files` = every other file in it mapped to the same relative path (`dist/...`, `img/...`; the sources are in `src/` and are not published). `icon`: `book`. `title`: `My Moodle`.
    `capabilities`: `{"db": {}, "sample": {}}`, and add `"mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}` only if that connector is connected.
 3. Keep the artifact URL as `ARTIFACT_URL`.
 
@@ -110,7 +110,7 @@ Remove the `[[IF_CALENDAR]]` / `[[/IF_CALENDAR]]` marker lines (keeping or delet
 
 Save the values for later updates in `~/.runi-desk/settings.json` (mode 600): `{"STUDENT_NAME": ..., "STUDENT_DESC": ..., "ARTIFACT_URL": ..., "MOODLE_USER_ID": ..., "TIMETABLE_CALENDAR_ID": "<id or empty>", "GROUP_RULES": ..., "SKIP_COURSES": ..., "DAILY_MAX": "5", "CALENDAR": true|false, "TASK_ID": "runi-desk"}`. It holds no key or password.
 
-Create it with `mcp__scheduled-tasks__create_scheduled_task`: taskId `runi-desk`, title `שולחן הלמידה: בוט Moodle (בוקר, צהריים, ערב)`, cron `30 7,13,19 * * *` (local time), the filled prompt.
+Create it with `mcp__scheduled-tasks__create_scheduled_task`: taskId `runi-desk`, title `My Moodle: בוט Moodle (בוקר, צהריים, ערב)`, cron `30 7,13,19 * * *` (local time), the filled prompt.
 
 ## Step 8b - Ask Moodle
 

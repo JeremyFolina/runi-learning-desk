@@ -1,5 +1,5 @@
 #!/bin/bash
-# שולחן הלמידה: checks for and downloads a newer version from the project's GitHub repository.
+# My Moodle: checks for and downloads a newer version from the project's GitHub repository.
 #   desk-update.sh check   -> installed=<v> latest=<v> update=yes|no
 #   desk-update.sh fetch   -> prints the folder of the downloaded new version
 # Reads the repository ("owner/name") from ~/.runi-desk/repo and the installed version from ~/.runi-desk/version.

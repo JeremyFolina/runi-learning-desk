@@ -1164,9 +1164,9 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     return `
       <div class="tb-bar">
         <div class="wrap tb-row">
-          <button class="tb-brand" data-act="go" data-page="dash" aria-label="שולחן הלמידה, בית">
+          <button class="tb-brand" data-act="go" data-page="dash" aria-label="My Moodle, בית">
             ${U.logo(38)}
-            <span class="tb-name"><b>שולחן הלמידה</b><small>אוניברסיטת רייכמן · ${U.esc(st.cfg("semesterLabel", ""))}</small></span>
+            <span class="tb-name"><b>My Moodle</b><small>אוניברסיטת רייכמן · ${U.esc(st.cfg("semesterLabel", ""))}</small></span>
           </button>
           <nav class="tb-nav" aria-label="ראשי">
             ${link("dash", "בית")}
@@ -1206,7 +1206,7 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     const upd = s.updateAvailable
       ? `<div class="status-alert update-alert">
       <span class="dot" style="background:var(--accent, #025d94)"></span>
-      <p><b>יש גרסה חדשה של שולחן הלמידה (${U.esc(s.updateAvailable)}).</b> כתוב ל-Claude "תעדכן את שולחן הלמידה". הנתונים שלך נשמרים.</p>
+      <p><b>יש גרסה חדשה של My Moodle (${U.esc(s.updateAvailable)}).</b> כתוב ל-Claude "תעדכן את My Moodle". הנתונים שלך נשמרים.</p>
     </div>`
       : "";
     if (!s.needsLogin) return upd;

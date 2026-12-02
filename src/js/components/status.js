@@ -23,7 +23,7 @@
     const upd = s.updateAvailable
       ? `<div class="status-alert update-alert">
       <span class="dot" style="background:var(--accent, #025d94)"></span>
-      <p><b>יש גרסה חדשה של שולחן הלמידה (${U.esc(s.updateAvailable)}).</b> כתוב ל-Claude "תעדכן את שולחן הלמידה". הנתונים שלך נשמרים.</p>
+      <p><b>יש גרסה חדשה של My Moodle (${U.esc(s.updateAvailable)}).</b> כתוב ל-Claude "תעדכן את My Moodle". הנתונים שלך נשמרים.</p>
     </div>`
       : "";
     if (!s.needsLogin) return upd;

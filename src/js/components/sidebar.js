@@ -21,9 +21,9 @@
     return `
       <div class="tb-bar">
         <div class="wrap tb-row">
-          <button class="tb-brand" data-act="go" data-page="dash" aria-label="שולחן הלמידה, בית">
+          <button class="tb-brand" data-act="go" data-page="dash" aria-label="My Moodle, בית">
             ${U.logo(38)}
-            <span class="tb-name"><b>שולחן הלמידה</b><small>אוניברסיטת רייכמן · ${U.esc(st.cfg("semesterLabel", ""))}</small></span>
+            <span class="tb-name"><b>My Moodle</b><small>אוניברסיטת רייכמן · ${U.esc(st.cfg("semesterLabel", ""))}</small></span>
           </button>
           <nav class="tb-nav" aria-label="ראשי">
             ${link("dash", "בית")}
