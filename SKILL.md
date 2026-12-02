@@ -3,7 +3,7 @@ name: runi-learning-desk
 description: Sets up "My Moodle" (formerly "שולחן הלמידה") for a Reichman University (RUNI) student - a personal study site that collects Moodle announcements, deadlines, grades and course files three times a day, and can summarize Panopto lecture recordings for the courses the student switches on. Works without a browser sign-in, through the Moodle app key. Use when the student asks to install, set up, update or rebuild their learning desk, or to renew their Moodle key.
 ---
 
-**Which part to follow:** a new install - steps 1 to 9. "תעדכן את My Moodle" (or the old name, "תעדכן את שולחן הלמידה"), or the site says there is an update - the section "Updating". A new Moodle key - step 2.3 only.
+**Which part to follow:** a new install - steps 1 to 9. "תעדכן את My Moodle" (or the old name, "תעדכן את שולחן הלמידה"), or the site says there is an update - the section "Updating". A new Moodle key - step 2.3 only. "חיברתי את היומן" (a calendar connected after the install) - the section "Connecting the calendar later". Summaries that do not arrive - "If something fails".
 
 **If this skill is not installed yet** (the student pasted a GitHub link): run `mkdir -p ~/.runi-desk && T=$(mktemp -d) && curl -fsSL https://codeload.github.com/<owner>/<repo>/tar.gz/refs/heads/main | tar -xz -C "$T" --strip-components 1 && rm -rf ~/.claude/skills/runi-learning-desk && mkdir -p ~/.claude/skills && cp -R "$T" ~/.claude/skills/runi-learning-desk`, with owner/repo taken from the link, then read `~/.claude/skills/runi-learning-desk/SKILL.md` and follow it. Below, "this skill's folder" is `~/.claude/skills/runi-learning-desk`.
 
@@ -35,7 +35,7 @@ Tell the student in 3-4 lines what they are getting. Then check:
 1. **The Claude desktop app** is open on their computer (Bash and the scheduled-tasks tools must be available). Without it, tell them to open this chat in the desktop app and stop.
 2. **Artifact** and **ArtifactData** tools exist (load ArtifactData with ToolSearch).
 3. **Scheduled tasks**: `mcp__scheduled-tasks__create_scheduled_task` is available (load with ToolSearch). Without it the site can be built but nothing will update; say so and ask whether to continue.
-4. **Google Calendar** connector: optional. If connected, the timetable comes from it automatically.
+4. **Google Calendar** connector: optional. If connected, the timetable comes from it automatically. If it is not connected, tell them how in one line (Claude app settings → Connectors → Google Calendar → Connect, with the Google account that has their Reichman timetable) and ask whether to wait for it or continue without it.
 5. Tell them plainly: the bot runs only while the computer is on and the Claude app is open; summaries use part of their plan's usage, which is why they are capped (5 a day) and off by default.
 
 ## Step 2 - Install the helpers and the Moodle key
@@ -143,6 +143,16 @@ When the student asks to update, or the site shows "יש גרסה חדשה":
 6. If `NEW/CHANGELOG.md` lists extra steps for this version under "בעדכון", do them.
 7. Copy `NEW/VERSION` to `~/.runi-desk/version`, set `updateAvailable: null` in `system/status`, delete `~/.runi-desk/update`, and tell the student it is done.
 
+## Connecting the calendar later
+
+When the student connected Google Calendar after the install ("חיברתי את היומן"):
+
+1. Check the connector works (`list_calendars`). If not, tell them again how to connect it and stop.
+2. Find the timetable as in step 5 and keep its id as `TIMETABLE_CALENDAR_ID`. Rebuild `lessons` for each course from 14 days of events and `update` each `courses/m<moodleId>` with them. Set `timetableCalendarId` in `system/config`.
+3. The site: list its published files and republish the installed skill's `site/` to `ARTIFACT_URL` as in Updating step 4, this time with `capabilities` `{"db": {}, "sample": {}, "mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}}`.
+4. The bot: in `~/.runi-desk/settings.json` set `CALENDAR` to true and `TIMETABLE_CALENDAR_ID`, refill `prompts/bot.md` as in step 8 (keeping the calendar blocks) and update the task with `mcp__scheduled-tasks__update_scheduled_task` (prompt only).
+5. Tell the student the timetable now comes from their calendar.
+
 ## Windows
 
 Only on Windows (`uname -s` gave `MINGW...` or `MSYS...`). The Bash tool is Git Bash.
@@ -162,4 +172,5 @@ Only on Windows (`uname -s` gave `MINGW...` or `MSYS...`). The Bash tool is Git 
 - **Wrong year / `invalidrecord`**: `~/.runi-desk/moodle-base` points to last year's Moodle; fix the year.
 - **`panopto.py find` finds nothing**: no Panopto activity yet in their courses. Keep everything else; summaries can be turned on later after `find` works.
 - **A recording has no transcript**: the bot skips it.
+- **Summaries do not arrive** for a course that has them on: run `<PY> -I ~/.runi-desk/panopto.py login` and `sessions 100`. If login fails, run `find` (step 4). If there are recordings, check the course's folder matches by course number and the student's group in `GROUP_RULES`, and that `system/quota` has not reached the daily cap. Fix what is wrong, then run the bot once.
 - **Another university**: stop and say this version supports Reichman only.
