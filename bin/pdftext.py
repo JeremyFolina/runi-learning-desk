@@ -5,6 +5,10 @@
 #   pdftext.py <file.pdf>
 import re, sys, zlib, unicodedata, hashlib, struct
 
+for _s in (sys.stdout, sys.stderr):   # Hebrew output on Windows, whose console default is not UTF-8 (-I ignores PYTHONIOENCODING)
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
 WS = b" \t\r\n\f\x00"
 DEL = b"()<>[]{}/%"
 

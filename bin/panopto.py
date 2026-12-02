@@ -12,6 +12,10 @@ Nothing is ever changed in Panopto or Moodle.
 """
 import http.cookiejar, json, os, re, subprocess, sys, urllib.parse, urllib.request
 
+for _s in (sys.stdout, sys.stderr):   # Hebrew output on Windows, whose console default is not UTF-8 (-I ignores PYTHONIOENCODING)
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
 HOME = os.path.expanduser("~/.runi-desk")
 JAR = os.path.join(HOME, "panopto-cookies.txt")
 TOOL = os.path.join(HOME, "panopto-tool")
@@ -22,7 +26,7 @@ def moodle(fn, *args):
     if os.name == "nt":              # Windows cannot run a .sh file directly
         import shutil
         cmd = [shutil.which("bash") or "bash"] + cmd
-    out = subprocess.run(cmd + [fn, *args], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(cmd + [fn, *args], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return json.loads(out)
 
 def opener():

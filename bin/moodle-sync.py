@@ -11,6 +11,10 @@
 import sys, os, re, json, html, hashlib, subprocess, tempfile, zipfile, shutil, time, gzip, base64
 import xml.etree.ElementTree as ET
 
+for _s in (sys.stdout, sys.stderr):   # Hebrew output on Windows, whose console default is not UTF-8 (-I ignores PYTHONIOENCODING)
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
 D = os.path.expanduser("~/.runi-desk")
 MAC = sys.platform == "darwin"
 WIN = os.name == "nt"
@@ -152,10 +156,80 @@ def odt(p):
     T = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
     return "\n".join("".join(x.itertext()) for x in root.iter() if x.tag in (T + "p", T + "h"))
 
+RTF_SKIP = {"fonttbl", "colortbl", "stylesheet", "info", "pict", "header", "footer", "headerl", "headerr", "footerl", "footerr",
+            "listtable", "listoverridetable", "rsidtbl", "generator", "themedata", "colorschememapping", "latentstyles",
+            "datastore", "xmlnstbl", "object", "fldinst", "bkmkstart", "bkmkend"}
+
+def rtf(p):
+    """plain text of an RTF file, without macOS's textutil (Hebrew as \\'xx bytes of the document's code page, or \\uN)"""
+    s = open(p, "rb").read().decode("latin-1")
+    m = re.search(r"\\ansicpg(\d+)", s)
+    cp = "cp1255" if "\\fcharset177" in s else "cp" + (m.group(1) if m else "1252")
+    try:
+        b"".decode(cp)
+    except LookupError:
+        cp = "cp1252"
+    out, pend, stack = [], bytearray(), []
+    skip, uc, drop = False, 1, 0
+    def flush():
+        if pend:
+            out.append(pend.decode(cp, "replace"))
+            pend.clear()
+    for m in re.finditer(r"\\([a-zA-Z]+)(-?\d+)? ?|\\'([0-9a-fA-F]{2})|\\([^a-zA-Z])|([{}])|[\r\n]+|([^\\{}\r\n]+)", s):
+        word, arg, hexb, sym, brace, txt = m.groups()
+        if brace == "{":
+            stack.append((skip, uc))
+            continue
+        if brace == "}":
+            flush()
+            if stack:
+                skip, uc = stack.pop()
+            continue
+        if skip or not (word or hexb or sym or txt):
+            continue
+        if drop and (hexb or txt):           # the characters after \uN are its fallback for old readers
+            if hexb:
+                drop -= 1
+                continue
+            n = min(drop, len(txt))
+            drop, txt = drop - n, txt[n:]
+            if not txt:
+                continue
+        if hexb:
+            pend.append(int(hexb, 16))
+            continue
+        flush()
+        if word:
+            if word in RTF_SKIP:
+                skip = True
+            elif word == "uc":
+                uc = int(arg or 1)
+            elif word == "u":
+                n = int(arg or 0)
+                out.append(chr(n + 65536 if n < 0 else n))
+                drop = uc
+            elif word in ("par", "line", "row", "sect", "page"):
+                out.append("\n")
+            elif word in ("tab", "cell"):
+                out.append("\t")
+        elif sym:
+            if sym == "*":
+                skip = True
+            elif sym in "\\{}":
+                out.append(sym)
+            elif sym == "~":
+                out.append(" ")
+            elif sym in "\r\n":                 # a backslash before a line break is a paragraph break
+                out.append("\n")
+        else:
+            out.append(txt)
+    flush()
+    return "".join(out)
+
 def textutil(p):
-    if not MAC:                      # textutil is macOS only; .doc and .rtf are skipped elsewhere
+    if not MAC:                      # textutil is macOS only; old binary .doc files are skipped elsewhere
         ext = p.lower().rsplit(".", 1)[-1]
-        return docx(p) if ext == "docx" else odt(p) if ext == "odt" else ""
+        return {"docx": docx, "odt": odt, "rtf": rtf}.get(ext, lambda _: "")(p)
     r = subprocess.run(["/usr/bin/textutil", "-convert", "txt", "-stdout", p], capture_output=True, timeout=120)
     return r.stdout.decode("utf-8", "replace")
 
