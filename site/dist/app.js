@@ -1125,7 +1125,7 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
   U.logo = (size = 36) =>
     `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <rect x="1" y="1" width="46" height="46" rx="11" fill="var(--logo-bg)"/>
-      <circle cx="35" cy="13" r="6" fill="var(--ill-sun)"/>
+      <circle cx="35" cy="13" r="6" fill="#eb9a4a"/>
       <rect x="9" y="17" width="22" height="6" rx="3" fill="var(--logo-fg)"/>
       <rect x="9" y="26" width="26" height="6" rx="3" fill="var(--logo-fg)"/>
       <rect x="9" y="35" width="30" height="6" rx="3" fill="var(--logo-fg)"/>
