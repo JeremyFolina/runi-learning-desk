@@ -182,6 +182,22 @@
     }
   });
 
+  // ---------- pictures that failed to load are asked for again ----------
+  // (the page keeps its <img> elements between paints, so a picture that failed once
+  // would otherwise stay empty)
+  const tries = new WeakMap();
+  function retry(img) {
+    const n = (tries.get(img) || 0) + 1;
+    const src = img.getAttribute("src");
+    if (!src || n > 4) return;
+    tries.set(img, n);
+    setTimeout(() => {
+      if (img.isConnected && img.getAttribute("src") === src && !img.naturalWidth) img.src = src;
+    }, 400 * n * n);
+  }
+  document.addEventListener("error", (e) => e.target?.tagName === "IMG" && retry(e.target), true);
+  window.addEventListener("load", () => document.querySelectorAll("#main img").forEach((i) => i.complete && !i.naturalWidth && i.loading !== "lazy" && retry(i)));
+
   // ---------- start ----------
   let pending = false;
   function onChange() {

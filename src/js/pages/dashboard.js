@@ -12,7 +12,7 @@
       <div>
         <div class="hero-stage">
           <div class="hero-pic">
-            <img class="hero-img" src="img/hero-tlv.avif" srcset="img/hero-tlv-1920.avif 1920w, img/hero-tlv.avif 3840w" sizes="100vw" fetchpriority="high" alt="חוף תל אביב בקיץ: סוכת מציל, ים, שמש, דקל ובניין באוהאוס" width="3840" height="1645">
+            <img class="hero-img" src="img/hero-tlv.png" fetchpriority="high" alt="חוף תל אביב בקיץ: סוכת מציל, ים, שמש, דקל ובניין באוהאוס" width="3840" height="1645">
           </div>
           <div class="hero-copy">
             <div class="hero-eyebrow"><span class="hero-date">${U.long(U.today())}</span><span class="sep" aria-hidden="true">·</span>${["אוניברסיטת רייכמן", st.cfg("degreeLabel", ""), st.cfg("semesterLabel", "")].filter(Boolean).map(U.esc).join(" · ")}</div>
@@ -171,7 +171,7 @@
 
   // first paint, before any data: the same picture frame the page will keep
   SH.pages.skeleton = () => `<section class="hero hero-art hero-full bleed" aria-busy="true">
-      <div><div class="hero-stage"><div class="hero-pic"><img class="hero-img" src="img/hero-tlv.avif" srcset="img/hero-tlv-1920.avif 1920w, img/hero-tlv.avif 3840w" sizes="100vw" fetchpriority="high" alt="חוף תל אביב בקיץ: סוכת מציל, ים, שמש, דקל ובניין באוהאוס" width="3840" height="1645"></div></div></div>
+      <div><div class="hero-stage"><div class="hero-pic"><img class="hero-img" src="img/hero-tlv.png" fetchpriority="high" alt="חוף תל אביב בקיץ: סוכת מציל, ים, שמש, דקל ובניין באוהאוס" width="3840" height="1645"></div></div></div>
     </section>
     <section class="band band-art bleed" aria-hidden="true"><div class="wrap band-in">${["open", "today", "late", "week"]
       .map((k) => `<div class="btile t-${k}"><img class="btile-img" src="img/tile-${k}.avif" alt="" width="1500" height="720"></div>`)
