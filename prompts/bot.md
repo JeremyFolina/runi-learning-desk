@@ -8,7 +8,7 @@
   להורדת קובץ (fileurl שחזר מה-API): ~/.runi-desk/moodle-file.sh <fileurl> <נתיב מקומי>. שמור הורדות בתיקייה זמנית ומחק אותן בסוף.
   לעולם אל תקרא, תדפיס או תעתיק את הקובץ ~/.runi-desk/moodle-token, ואל תכתוב את המפתח לשום מקום. השתמש רק בסקריפטים.
   אל תשתמש בדפדפן בריצה הזו.
-- Panopto, בלי דפדפן: /usr/bin/python3 -I ~/.runi-desk/panopto.py (login, sessions, srt). הוא רק קורא. לעולם אל תקרא או תדפיס את ~/.runi-desk/panopto-cookies.txt.
+- Panopto, בלי דפדפן: {{PY}} -I ~/.runi-desk/panopto.py (login, sessions, srt). הוא רק קורא. לעולם אל תקרא או תדפיס את ~/.runi-desk/panopto-cookies.txt.
 - userid במודל: {{MOODLE_USER_ID}}.
 - מסד הנתונים: הכלי ArtifactData (טען עם ToolSearch), url תמיד {{ARTIFACT_URL}} . כתוב ב-batch כשיש יותר משתי כתיבות. בכל עדכון למסמך קיים העבר if_version מהקריאה האחרונה.
 - השדה courseId בכל מסמך (announcements, events, tasks, summaries, flashcards, sources) הוא תמיד מזהה מסמך הקורס באוסף courses, בצורה m<moodleId>, למשל m2701533.
@@ -42,14 +42,14 @@
 
 ## שלב 4: סיכומי הקלטות מ-Panopto (רק לקורסים עם autoSummaries: true)
 אם באוסף courses אין אף קורס עם autoSummaries: true, דלג על השלב הזה.
-1. Panopto, בלי דפדפן: הרץ /usr/bin/python3 -I ~/.runi-desk/panopto.py login ואז /usr/bin/python3 -I ~/.runi-desk/panopto.py sessions 500 (מחזיר JSON של id, name, folder, start, dur, מכל הסמסטר; הרשימה ארוכה, לכן שמור אותה לקובץ זמני וסנן עם python רק את התיקיות של הקורסים המסומנים, באורך 1200 שניות ומעלה, ואל תדפיס את כולה). אם login נכשל, הרץ פעם אחת panopto.py find ואז login שוב; אם עדיין נכשל, כתוב ב-message של system/status "Panopto לא זמין כרגע" והמשך לשלב 5.
+1. Panopto, בלי דפדפן: הרץ {{PY}} -I ~/.runi-desk/panopto.py login ואז {{PY}} -I ~/.runi-desk/panopto.py sessions 500 (מחזיר JSON של id, name, folder, start, dur, מכל הסמסטר; הרשימה ארוכה, לכן שמור אותה לקובץ זמני וסנן עם python רק את התיקיות של הקורסים המסומנים, באורך 1200 שניות ומעלה, ואל תדפיס את כולה). אם login נכשל, הרץ פעם אחת panopto.py find ואז login שוב; אם עדיין נכשל, כתוב ב-message של system/status "Panopto לא זמין כרגע" והמשך לשלב 5.
    שים לב: start בפורמט /Date(ms)/ ומציין שעון ישראל. התאמת תיקייה לקורס לפי מספר הקורס (השדה code במסמך הקורס) או מספר הקטלוג בשם התיקייה. התעלם מתיקיות של שנים קודמות.
 2. הקלטה חדשה = משויכת לקורס עם autoSummaries: true, באורך 20 דקות לפחות (dur בשניות), שייכת לקבוצות של {{STUDENT_NAME}} (למטה), ואין עדיין summaries עם panoptoId שלה.
    הקבוצות:
 {{GROUP_RULES}}
    - בשאר הקורסים: כל ההקלטות של הקורס. אם יש כמה הקלטות של אותו מפגש, סכם את הארוכה.
 3. מיין את ההקלטות החדשות לפי תאריך, מהישנה לחדשה. קרא את system/quota ({date, count}; date הוא היום בשעון ישראל בפורמט YYYY-MM-DD; אם המסמך לא קיים או ש-date אינו היום, count נחשב 0). סכם לפי הסדר, לפי סעיפים 4 עד 11, עד 2 הקלטות בריצה הזו וכל עוד count קטן מ-{{DAILY_MAX}}; אחרי כל סיכום שנשמר עדכן system/quota ל-{date: היום, count: count+1}. מה שלא נכנס יסוכם בריצה הבאה.
-4. שליפת תמלול: /usr/bin/python3 -I ~/.runi-desk/panopto.py srt <id> . נקה את המספרים וחותמות הזמן. אל תשמור את התמלול באתר. אם אין תמלול, דלג על ההקלטה ואל תעדכן את המונה.
+4. שליפת תמלול: {{PY}} -I ~/.runi-desk/panopto.py srt <id> . נקה את המספרים וחותמות הזמן. אל תשמור את התמלול באתר. אם אין תמלול, דלג על ההקלטה ואל תעדכן את המונה.
 5. מספר שיעור: המספר הבא ברצף עבור הקורס (המקסימום הקיים ב-summaries של הקורס, בלי תרגולים, ועוד 1; מספיק לשלוף את השדות courseId ו-lesson), לפי סדר התאריכים. תרגול מסוכם כמו שיעור: בשדה title התחל ב"תרגול:", ובשדה lesson השתמש במספר השיעור שהתרגול שייך אליו.
 6. כתוב סיכום ב-summaries/<courseshort>-<lesson> (לתרגול: <courseshort>-t<lesson>; courseshort הוא השדה slug במסמך הקורס) עם השדות: courseId, lesson, date, mode ("זום" או "קמפוס"), lecturer, duration (ש:דד), title (נושא השיעור בכמה מילים), panoptoId, body (Markdown).
    פורמט ה-body: מנהלות רק כשיש; הרעיונות המרכזיים; הגדרות ונוסחאות בטבלאות; דוגמאות; הערות כמו "לא יהיה במבחן" או "המרצה הדגישה"; בסוף "🧠 שאלות לבדיקה עצמית" (3 עד 5). כותרות הפרקים ב-## .
@@ -67,10 +67,10 @@
 
 ## שלב 5ב: ספריית "שאל את המודל"
 הטקסט המלא של כל מה שבמודל (הודעות, מטלות, מצגות, מסמכים, סילבוסים) נאסף בסקריפט ונשמר באוסף library, כדי שהאתר יוכל לענות על שאלות. אל תקרא את תוכן הקבצים האלה; רק הפעל ושמור.
-1. הרץ ~/.runi-desk/moodle-sync.py ואחריו, מופרדים ברווח, כל ערכי moodleId מאוסף courses (timeout של 10 דקות). הוא מחזיר שורת JSON: changed (מזהים לעדכון), removed (מזהים למחיקה), docs, notext, failed. אם הוחזר error, דלג על השלב וציין זאת ב-message.
+1. הרץ {{PY}} -I ~/.runi-desk/moodle-sync.py ואחריו, מופרדים ברווח, כל ערכי moodleId מאוסף courses (timeout של 10 דקות). הוא מחזיר שורת JSON: changed (מזהים לעדכון), removed (מזהים למחיקה), docs, notext, failed. אם הוחזר error, דלג על השלב וציין זאת ב-message.
 2. אם changed ו-removed ריקים, סיימת את השלב.
 3. לכל מזהה ב-changed: כתיבת set ל-library/<מזהה> עם file_path של ~/.runi-desk/library/shards/<מזהה>.json (נתיב מלא, בלי ~). לכל מזהה ב-removed: delete. למסמכים שכבר קיימים צריך if_version: קבל את הגרסאות עם list של library ועם out_dir לתיקייה זמנית (בלי לקרוא את הקבצים; אם יש next_cursor, המשך לעמוד הבא). כתוב ב-batch, עד 4 מסמכים בכל batch (מגבלת 1MB). הודעה על מחרוזות base64 היא צפויה: זה טקסט דחוס, השאר אותו במסד.
-4. רק אחרי שכל הכתיבות הצליחו, הרץ ~/.runi-desk/moodle-sync.py --done . אם משהו נכשל, אל תריץ; הריצה הבאה תשלים.
+4. רק אחרי שכל הכתיבות הצליחו, הרץ {{PY}} -I ~/.runi-desk/moodle-sync.py --done . אם משהו נכשל, אל תריץ; הריצה הבאה תשלים.
 
 ## שלב 6: סיכום שבועי (רק ביום חמישי, ורק אם עוד אין weekly עם התאריך של היום)
 כתוב weekly/<YYYY-MM-DD> עם {date, body}: מה נלמד השבוע בכל קורס (שורה או שתיים עם הפניה לשיעור, לפי topics ו-title של הסיכומים), מה פתוח ובאיחור, מועדים בשבועיים הקרובים, ואילו כרטיסיות ממתינות לחזרה (box נמוך או due עבר).

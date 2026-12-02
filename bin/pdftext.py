@@ -1,8 +1,9 @@
 #!/usr/bin/python3 -I
 # Text of a PDF, by the position of every glyph on the page. Puts Hebrew in reading order.
-# Used for files whose Hebrew comes out scrambled in macOS's own reader. No dependencies.
+# Used for files whose Hebrew comes out scrambled in macOS's own reader, and as the only reader on Windows.
+# Reads files that are encrypted without a password (RC4, as the Reichman syllabi are). No dependencies.
 #   pdftext.py <file.pdf>
-import re, sys, zlib, unicodedata
+import re, sys, zlib, unicodedata, hashlib, struct
 
 WS = b" \t\r\n\f\x00"
 DEL = b"()<>[]{}/%"
@@ -128,12 +129,30 @@ class Lex:
         self.i = i
         return bytes(out)
 
+PAD = bytes.fromhex("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A")
+
+def rc4(key, data):
+    S, j = list(range(256)), 0
+    for i in range(256):
+        j = (j + S[i] + key[i % len(key)]) & 255
+        S[i], S[j] = S[j], S[i]
+    out, i, j = bytearray(len(data)), 0, 0
+    for k, c in enumerate(data):
+        i = (i + 1) & 255
+        j = (j + S[i]) & 255
+        S[i], S[j] = S[j], S[i]
+        out[k] = c ^ S[(S[i] + S[j]) & 255]
+    return bytes(out)
+
 class Pdf:
     def __init__(self, b):
-        self.b, self.at, self.cache = b, {}, {}
+        self.b, self.at, self.cache, self.snum, self.key = b, {}, {}, {}, None
         for m in re.finditer(rb"(?:^|[\r\n\s])(\d+)\s+(\d+)\s+obj\b", b):
             self.at[int(m[1])] = m.end()
-        if b.find(b"/Encrypt") >= 0:
+        m = re.search(rb"/Encrypt\s+(\d+)\s+\d+\s+R", b)
+        if m:
+            self.key = self.open_key(int(m[1]))
+        elif b.find(b"/Encrypt") >= 0:
             raise ValueError("encrypted")
         self.packed = {}
         for n in list(self.at):
@@ -146,6 +165,24 @@ class Pdf:
                 for num, off in heads:
                     if num not in self.at:
                         self.packed[num] = (data, first + off)
+
+    def open_key(self, n):
+        """the file key for the standard handler with an empty password (RC4 only)"""
+        e = self.get(Ref((n, 0)))
+        if not isinstance(e, dict) or self.get(e.get("Filter")) != "Standard" or int(self.get(e.get("V", 0))) not in (1, 2):
+            raise ValueError("encrypted")
+        self.encnum = n
+        R = int(self.get(e.get("R", 2)))
+        ln = int(self.get(e.get("Length", 40))) // 8 if R >= 3 else 5
+        O = self.get(e.get("O"))
+        P = int(self.get(e.get("P")))
+        m = re.search(rb"/ID\s*\[\s*<([0-9A-Fa-f\s]*)>", self.b[self.b.rfind(b"/Encrypt"):] or self.b)
+        ID = bytes.fromhex(m[1].decode().replace(" ", "")) if m else b""
+        k = hashlib.md5(PAD + bytes(O) + struct.pack("<i", P) + ID).digest()
+        if R >= 3:
+            for _ in range(50):
+                k = hashlib.md5(k[:ln]).digest()
+        return k[:ln]
 
     def get(self, o):
         if not isinstance(o, Ref):
@@ -163,6 +200,7 @@ class Pdf:
                 s = lx.i + 6
                 s += 2 if self.b[s:s + 2] == b"\r\n" else 1
                 r = (r, s)
+                self.snum[s] = n
         elif n in getattr(self, "packed", {}):
             data, off = self.packed[n]
             r = Lex(data, off).obj()
@@ -183,6 +221,9 @@ class Pdf:
         if self.b[e:e + 20].lstrip()[:9] != b"endstream":
             e = self.b.find(b"endstream", s)
         raw = self.b[s:e]
+        n = self.snum.get(s)
+        if self.key and n is not None and self.get(d.get("Type")) != "XRef":
+            raw = rc4(hashlib.md5(self.key + struct.pack("<i", n)[:3] + b"\x00\x00").digest()[:min(len(self.key) + 5, 16)], raw)
         f = self.get(d.get("Filter"))
         fs = f if isinstance(f, list) else [f] if f else []
         for x in fs:

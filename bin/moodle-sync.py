@@ -12,6 +12,15 @@ import sys, os, re, json, html, hashlib, subprocess, tempfile, zipfile, shutil, 
 import xml.etree.ElementTree as ET
 
 D = os.path.expanduser("~/.runi-desk")
+MAC = sys.platform == "darwin"
+WIN = os.name == "nt"
+
+def sh(name):
+    """command line for one of the bash helpers (Windows cannot run a .sh file directly)"""
+    path = os.path.join(D, name)
+    return [shutil.which("bash") or "bash", path] if WIN else [path]
+
+CURL = "/usr/bin/curl" if MAC else (shutil.which("curl") or "curl")
 LIB = os.path.join(D, "library")
 SHARDS = os.path.join(LIB, "shards")
 MAN = os.path.join(LIB, "manifest.json")
@@ -47,7 +56,7 @@ if not courses:
     sys.exit("usage: moodle-sync.py <moodleCourseId> ...")
 
 def ws(fn, *args):
-    p = subprocess.run([os.path.join(D, "moodle.sh"), fn, *args], capture_output=True, timeout=120)
+    p = subprocess.run(sh("moodle.sh") + [fn, *args], capture_output=True, timeout=120)
     try:
         r = json.loads(p.stdout.decode("utf-8"))
     except Exception:
@@ -88,7 +97,16 @@ def quality(s):
     h = re.findall(r"[א-ת]+", s)
     return (sum(len(w) > 2 for w in h) / len(h)) if len(h) >= 30 else 1.0
 
+def pdftext(src):
+    r = subprocess.run([sys.executable, "-I", os.path.join(D, "pdftext.py"), src], capture_output=True, timeout=240)
+    return r.stdout.decode("utf-8", "replace")
+
 def pdf(p):
+    if not MAC:                      # no PDFKit outside macOS: the reader that needs nothing
+        try:
+            return pdftext(p)
+        except subprocess.TimeoutExpired:
+            return ""
     r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", JXA, p], capture_output=True, timeout=240)
     a = r.stdout.decode("utf-8", "replace")
     if quality(a) >= 0.72:
@@ -97,8 +115,7 @@ def pdf(p):
     try:
         r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", JXA_COPY, p, cp], capture_output=True, timeout=240)
         src = cp if r.stdout.strip() == b"ok" and os.path.exists(cp) else p
-        r = subprocess.run(["/usr/bin/python3", "-I", os.path.join(D, "pdftext.py"), src], capture_output=True, timeout=240)
-        b = r.stdout.decode("utf-8", "replace")
+        b = pdftext(src)
     except subprocess.TimeoutExpired:
         b = ""
     finally:
@@ -123,7 +140,22 @@ def pptx(p):
                 out.append("[שקף %s] " % num + "\n".join(paras))
     return "\n\n".join(out)
 
+def docx(p):
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(p) as z:
+        root = ET.fromstring(z.read("word/document.xml"))
+    return "\n".join("".join(t.text or "" for t in para.iter(W + "t")) for para in root.iter(W + "p"))
+
+def odt(p):
+    with zipfile.ZipFile(p) as z:
+        root = ET.fromstring(z.read("content.xml"))
+    T = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    return "\n".join("".join(x.itertext()) for x in root.iter() if x.tag in (T + "p", T + "h"))
+
 def textutil(p):
+    if not MAC:                      # textutil is macOS only; .doc and .rtf are skipped elsewhere
+        ext = p.lower().rsplit(".", 1)[-1]
+        return docx(p) if ext == "docx" else odt(p) if ext == "odt" else ""
     r = subprocess.run(["/usr/bin/textutil", "-convert", "txt", "-stdout", p], capture_output=True, timeout=120)
     return r.stdout.decode("utf-8", "replace")
 
@@ -184,7 +216,7 @@ def moodle_file(course, f, title, url, kind=None):
         tmp = tempfile.mkdtemp(prefix="runi-")
         try:
             local = os.path.join(tmp, "f." + name.rsplit(".", 1)[-1])
-            p = subprocess.run([os.path.join(D, "moodle-file.sh"), furl, local], capture_output=True, timeout=300)
+            p = subprocess.run(sh("moodle-file.sh") + [furl, local], capture_output=True, timeout=300)
             if p.returncode or not os.path.exists(local):
                 failed.append(title)
                 return
@@ -298,7 +330,7 @@ for c in courses:
         keep = os.path.join(LIB, "syl-%s.pdf" % sid)
         tmp = keep + ".new"
         # the server answers 301 with the file itself as the body, so redirects are not followed
-        subprocess.run(["/usr/bin/curl", "-sS", "--proto", "=https", "--max-time", "60", "-o", tmp, url], capture_output=True)
+        subprocess.run([CURL, "-sS", "--proto", "=https", "--max-time", "60", "-o", tmp, url], capture_output=True)
         if os.path.exists(tmp) and open(tmp, "rb").read(5) == b"%PDF-":
             os.replace(tmp, keep)          # otherwise the last good copy stays
         elif os.path.exists(tmp):

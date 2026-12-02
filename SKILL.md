@@ -31,6 +31,10 @@ Talk to the student in Hebrew, short and plain. Do the work yourself; ask only w
 
 Tell the student in 3-4 lines what they are getting. Then check:
 
+0. **Mac or Windows.** Run `uname -s`. `Darwin` is a Mac. `MINGW...` or `MSYS...` is Windows (the Bash tool there is Git Bash; if Bash is missing, ask them to install Git for Windows, `winget install -e --id Git.Git`, and restart the Claude app). Set `PY`, the Python command used everywhere below:
+   - Mac: `PY` = `/usr/bin/python3`.
+   - Windows: try `python --version`, then `py -3 --version`. Use the first that prints Python 3.8 or newer (`PY` = `python` or `py -3`). If neither works (or a Microsoft Store window opens), ask them to run `winget install -e --id Python.Python.3.12` in the terminal, restart the Claude app, and check again.
+   Windows support is new; if a step fails there, tell the student plainly and fix it with them.
 1. **The Claude desktop app** is open on their computer (Bash and the scheduled-tasks tools must be available). Without it, tell them to open this chat in the desktop app and stop.
 2. **Artifact** and **ArtifactData** tools exist (load ArtifactData with ToolSearch).
 3. **Scheduled tasks**: `mcp__scheduled-tasks__create_scheduled_task` is available (load with ToolSearch). Without it the site can be built but nothing will update; say so and ask whether to continue.
@@ -42,12 +46,16 @@ Tell the student in 3-4 lines what they are getting. Then check:
 1. Copy everything in `bin/` (`moodle.sh`, `moodle-file.sh`, `panopto.py`, `moodle-sync.py`, `pdftext.py`, `desk-update.sh`) to `~/.runi-desk/` (create it with mode 700; scripts mode 700). Copy this skill's `REPO` file to `~/.runi-desk/repo` and its `VERSION` file to `~/.runi-desk/version`.
 2. Write the current Moodle address to `~/.runi-desk/moodle-base`, without a trailing slash: `https://moodle.runi.ac.il/<year>` (the academic year in Moodle's path, e.g. `2027`). If unsure, ask the student which year their Moodle shows in the address bar.
 3. The Moodle app key. The student does this themselves; you never see the key. Tell them, in Hebrew:
-   1. Open in Chrome (sign in to Moodle if asked; if Chrome asks to open an app, cancel):
+   1. Open in Chrome or Edge (sign in to Moodle if asked; if Chrome asks to open an app, cancel):
       `<MOODLE_BASE>/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=58213907&urlscheme=moodlemobile&confirmed=1`
    2. Right-click the link "לחצו כאן לפתיחת היישומון" and choose "העתקת כתובת הקישור". Do not click it.
-   3. Run this in the terminal (give it as one `bash` block, it has a Run button):
+   3. Run this in the terminal (give it as one `bash` block, it has a Run button). On a Mac:
       ```
       pbpaste | sed -n 's|.*token=||p' | base64 -D | awk -F':::' '{print $2}' > ~/.runi-desk/moodle-token && chmod 600 ~/.runi-desk/moodle-token && wc -c < ~/.runi-desk/moodle-token
+      ```
+      On Windows (Git Bash):
+      ```
+      cat /dev/clipboard | sed -n 's|.*token=||p' | tr -d '\r\n' | base64 -d | awk -F':::' '{print $2}' > ~/.runi-desk/moodle-token && chmod 600 ~/.runi-desk/moodle-token && wc -c < ~/.runi-desk/moodle-token
       ```
       It prints **33** when the key was saved. 0 or 1 means the copy in step 2 did not work; repeat steps 2-3.
 4. Check: `~/.runi-desk/moodle.sh core_webservice_get_site_info`. Keep `userid` as `MOODLE_USER_ID` and the first name for greetings. An `errorcode` means the key is wrong; repeat step 3.
@@ -66,7 +74,7 @@ The same three steps renew the key later, when the site says "צריך מפתח 
 
 ## Step 4 - Panopto and study groups
 
-1. `/usr/bin/python3 -I ~/.runi-desk/panopto.py find` - finds this year's Panopto activity in their courses and remembers it. Then `login`, then `sessions 100`.
+1. `<PY> -I ~/.runi-desk/panopto.py find` - finds this year's Panopto activity in their courses and remembers it. Then `login`, then `sessions 100`.
 2. Group the recordings by folder; match folders to courses by course number or catalog number in the folder name.
 3. Where one course has several lecturers or tutorial groups (different folders, or different names/days in the recording titles), show the options and ask which lecture and which tutorial are theirs.
 4. Write `GROUP_RULES` as bullet lines, three spaces of indent, one per course that needed a choice, e.g.:
@@ -105,10 +113,10 @@ One `ArtifactData` batch to `ARTIFACT_URL`:
 ## Step 8 - Create the bot
 
 Fill `prompts/bot.md` by replacing every `{{NAME}}`:
-`STUDENT_NAME, STUDENT_DESC (e.g. "סטודנט/ית שנה ב׳ ברייכמן, פסיכולוגיה ומנהל עסקים"), ARTIFACT_URL, MOODLE_USER_ID, TIMETABLE_CALENDAR_ID, GROUP_RULES, SKIP_COURSES, DAILY_MAX (5)`.
+`PY` (from step 1), `STUDENT_NAME, STUDENT_DESC (e.g. "סטודנט/ית שנה ב׳ ברייכמן, פסיכולוגיה ומנהל עסקים"), ARTIFACT_URL, MOODLE_USER_ID, TIMETABLE_CALENDAR_ID, GROUP_RULES, SKIP_COURSES, DAILY_MAX (5)`.
 Remove the `[[IF_CALENDAR]]` / `[[/IF_CALENDAR]]` marker lines (keeping or deleting the blocks as decided in step 5). Check that no `{{` or `[[` is left.
 
-Save the values for later updates in `~/.runi-desk/settings.json` (mode 600): `{"STUDENT_NAME": ..., "STUDENT_DESC": ..., "ARTIFACT_URL": ..., "MOODLE_USER_ID": ..., "TIMETABLE_CALENDAR_ID": "<id or empty>", "GROUP_RULES": ..., "SKIP_COURSES": ..., "DAILY_MAX": "5", "CALENDAR": true|false, "TASK_ID": "runi-desk"}`. It holds no key or password.
+Save the values for later updates in `~/.runi-desk/settings.json` (mode 600): `{"STUDENT_NAME": ..., "STUDENT_DESC": ..., "ARTIFACT_URL": ..., "MOODLE_USER_ID": ..., "TIMETABLE_CALENDAR_ID": "<id or empty>", "GROUP_RULES": ..., "SKIP_COURSES": ..., "DAILY_MAX": "5", "PY": "<PY>", "CALENDAR": true|false, "TASK_ID": "runi-desk"}`. It holds no key or password.
 
 Create it with `mcp__scheduled-tasks__create_scheduled_task`: taskId `runi-desk`, title `My Moodle: בוט Moodle (בוקר, צהריים, ערב)`, cron `30 7,13,19 * * *` (local time), the filled prompt.
 
@@ -118,7 +126,7 @@ Create it with `mcp__scheduled-tasks__create_scheduled_task`: taskId `runi-desk`
 
 1. **Syllabi (optional, once per semester).** Official syllabi are on an open site, `https://syllabus.runi.ac.il/pdf/renderdocument?SectionIDC=<number>`, but the number appears only as a link on each Moodle course page. Ask the student whether to do this now. If yes: open `<MOODLE_BASE>/course/view.php?id=<moodleId>` in the built-in browser, make sure the pane is displayed, and ask them to sign in themselves. Never type credentials. Then, on the Moodle page, read the links whose address contains `SectionIDC` for each course (the course pages can be fetched from the page itself, same origin, read only). When a course has several numbers, the syllabi are for different groups: download each, and keep the one whose lecturer or tutor is the student's. Write `~/.runi-desk/syllabus-links.json` (mode 600): `{"<moodleId>": ["<SectionIDC>"], ...}`. Do not guess or try numbers that were not on the student's own course pages. Without this step everything else still works.
 2. **Own files (optional).** Anything the student puts in `~/.runi-desk/syllabi/<moodleId>/` (PDF, Word, text) is included too. Offer a friendlier folder of their choice with one subfolder per course, linked from there.
-3. **First collection.** Run `~/.runi-desk/moodle-sync.py <all moodleIds>` (several minutes, timeout 10 minutes), then store every id in `changed` as in bot step 5ב: `set` `library/<id>` from `~/.runi-desk/library/shards/<id>.json`, up to 4 per batch, and when all succeeded run `~/.runi-desk/moodle-sync.py --done`. A notice about base64 strings is expected; the text is compressed on purpose.
+3. **First collection.** Run `<PY> -I ~/.runi-desk/moodle-sync.py <all moodleIds>` (several minutes, timeout 10 minutes), then store every id in `changed` as in bot step 5ב: `set` `library/<id>` from `~/.runi-desk/library/shards/<id>.json`, up to 4 per batch, and when all succeeded run `<PY> -I ~/.runi-desk/moodle-sync.py --done`. A notice about base64 strings is expected; the text is compressed on purpose.
 4. Tell the student that each question uses their own plan's usage, and that the first one asks them to allow the site to ask Claude.
 
 ## Step 9 - First run and handover
@@ -138,7 +146,7 @@ When the student asks to update, or the site shows "יש גרסה חדשה":
 2. `~/.runi-desk/desk-update.sh fetch` prints the folder of the new version (`NEW`). Tell the student in 2-3 lines what changed, from the newest entries in `NEW/CHANGELOG.md`.
 3. Copy `NEW/bin/*` to `~/.runi-desk/` (mode 700), and replace `~/.claude/skills/runi-learning-desk` with a copy of `NEW`.
 4. The site: list the artifact's published files (`Artifact` action `list`, scope `files`, url = `ARTIFACT_URL`), then publish `NEW/site/index.html` to the same `url`, with `root` = `NEW/site` and `files` = every other file in `NEW/site`. Omit `icon` and `capabilities`, so the site keeps them; the student's data stays in its database. Files that exist on the site but not in `NEW/site` are mapped to `null`.
-5. The bot: fill `NEW/prompts/bot.md` from `settings.json` as in step 8 (with the calendar blocks kept or removed by `CALENDAR`), check that no `{{` or `[[` is left, and update the task `TASK_ID` with `mcp__scheduled-tasks__update_scheduled_task` (prompt only; keep the schedule).
+5. The bot: fill `NEW/prompts/bot.md` from `settings.json` as in step 8 (if `settings.json` has no `PY`, it is a Mac install from before 1.3.0: use `/usr/bin/python3` and add it) (with the calendar blocks kept or removed by `CALENDAR`), check that no `{{` or `[[` is left, and update the task `TASK_ID` with `mcp__scheduled-tasks__update_scheduled_task` (prompt only; keep the schedule).
 6. If `NEW/CHANGELOG.md` lists extra steps for this version under "בעדכון", do them.
 7. Copy `NEW/VERSION` to `~/.runi-desk/version`, set `updateAvailable: null` in `system/status`, delete `~/.runi-desk/update`, and tell the student it is done.
 

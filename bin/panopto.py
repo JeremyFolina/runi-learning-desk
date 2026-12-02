@@ -18,7 +18,11 @@ TOOL = os.path.join(HOME, "panopto-tool")
 HOST = "https://runi.cloud.panopto.eu"
 
 def moodle(fn, *args):
-    out = subprocess.run([os.path.join(HOME, "moodle.sh"), fn, *args], capture_output=True, text=True, check=True).stdout
+    cmd = [os.path.join(HOME, "moodle.sh")]
+    if os.name == "nt":              # Windows cannot run a .sh file directly
+        import shutil
+        cmd = [shutil.which("bash") or "bash"] + cmd
+    out = subprocess.run(cmd + [fn, *args], capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 
 def opener():
