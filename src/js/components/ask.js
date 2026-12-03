@@ -34,8 +34,25 @@
     </article>`;
   }
 
+  // the newest question and its answer are what the student wants to see: when the
+  // conversation is opened, or a question is added, bring the last turn to the top
+  SH.chatShow = (sel, key, shown) => {
+    if (shown[sel] === key && document.querySelector(sel)) return;
+    shown[sel] = key;
+    // after this render is painted, and after a page change has scrolled to the top
+    setTimeout(() => {
+      const last = document.querySelector(sel + " .mk-turn:last-child");
+      if (!last) return;
+      const box = last.closest(".chat-thread");
+      if (box) box.scrollTop = last.offsetTop - box.offsetTop;
+      last.scrollIntoView({ block: "start" });
+    }, 60);
+  };
+  const shown = {};
+
   SH.ui.ask = function (course) {
     const s = slot(course.id);
+    if (s.turns.length) SH.chatShow("#ask-thread-" + CSS.escape(course.id), s.turns.length, shown);
     const off = !SH.services.sample;
     const live = "ask-out-" + course.id;
     return `<section class="card">
@@ -90,7 +107,6 @@
     s.busy = true;
     s.err = "";
     SH.render();
-    scrollLast(courseId);
 
     const ctx = await buildContext(courseId);
     const prompt = `אתה עוזר לימודי לסטודנט בקורס "${course.name}".
@@ -126,10 +142,6 @@ ${hist ? "\n--- השיחה עד עכשיו ---\n" + hist + "\n--- סוף השי�
     SH.render();
     document.getElementById("ask-q-" + courseId)?.focus({ preventScroll: true });
   };
-
-  function scrollLast(courseId) {
-    requestAnimationFrame(() => document.querySelector(`#ask-thread-${CSS.escape(courseId)} .mk-turn:last-child`)?.scrollIntoView({ block: "nearest" }));
-  }
 
   SH.actions.askStop = () => ctl?.abort();
   SH.actions.askClear = (el) => {

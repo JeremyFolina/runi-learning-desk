@@ -295,7 +295,6 @@ ${body || "(אין מקורות)"}
     v.err = "";
     v.stage = "מחפש במודל…";
     SH.render();
-    scrollEnd();
     ctl = new AbortController();
     const mine = ctl;
     try {
@@ -389,7 +388,12 @@ ${body || "(אין מקורות)"}
       <div class="card-b mk-home">${form("mask-q-home", true)}${chips()}</div>
     </section>`;
 
-  SH.pages.ask = () => `<div class="wrap stack mk-page">
+  const shown = {};
+  SH.pages.ask = () => {
+    if (v.turns.length) SH.chatShow(".mk-turns", v.turns.length, shown);
+    return page();
+  };
+  const page = () => `<div class="wrap stack mk-page">
       <div class="mk-head">${U.spot("ask", "ill mk-pic")}<div><h1>שאל את המודל</h1><p class="muted">התשובות מבוססות על מה שהועלה למודל ועל מה שיש באתר, עם קישור למקור.</p></div>
       ${v.turns.length ? '<button class="btn sm" data-act="maskClear">שיחה חדשה</button>' : ""}</div>
       ${v.turns.length ? `<div class="mk-turns">${v.turns.map(turnHtml).join("")}</div>` : chips()}
@@ -397,9 +401,6 @@ ${body || "(אין מקורות)"}
       <div class="mk-dock">${form("mask-q", true, v.turns.length)}</div>
     </div>`;
 
-  function scrollEnd() {
-    requestAnimationFrame(() => document.querySelector(".mk-turn:last-child")?.scrollIntoView({ block: "start" }));
-  }
   function openAsk() {
     if (SH.view.page !== "ask") SH.actions.go({ dataset: { page: "ask" } });
   }

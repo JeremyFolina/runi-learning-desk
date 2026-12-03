@@ -4371,6 +4371,6 @@ a.mk-src:hover .mk-src-t, button.mk-src:hover .mk-src-t { text-decoration: under
 .chat-who { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .chat-who.a { margin-top: 6px; color: var(--accent); }
 .mk-q { justify-self: start; }
-.chat-thread { gap: 18px; max-height: min(70vh, 720px); overflow-y: auto; padding-inline-end: 4px; }
+.chat-thread { gap: 18px; }
 .chat-thread .mk-a { padding: 14px 16px; }
 

@@ -2403,8 +2403,25 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     </article>`;
   }
 
+  // the newest question and its answer are what the student wants to see: when the
+  // conversation is opened, or a question is added, bring the last turn to the top
+  SH.chatShow = (sel, key, shown) => {
+    if (shown[sel] === key && document.querySelector(sel)) return;
+    shown[sel] = key;
+    // after this render is painted, and after a page change has scrolled to the top
+    setTimeout(() => {
+      const last = document.querySelector(sel + " .mk-turn:last-child");
+      if (!last) return;
+      const box = last.closest(".chat-thread");
+      if (box) box.scrollTop = last.offsetTop - box.offsetTop;
+      last.scrollIntoView({ block: "start" });
+    }, 60);
+  };
+  const shown = {};
+
   SH.ui.ask = function (course) {
     const s = slot(course.id);
+    if (s.turns.length) SH.chatShow("#ask-thread-" + CSS.escape(course.id), s.turns.length, shown);
     const off = !SH.services.sample;
     const live = "ask-out-" + course.id;
     return `<section class="card">
@@ -2459,7 +2476,6 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     s.busy = true;
     s.err = "";
     SH.render();
-    scrollLast(courseId);
 
     const ctx = await buildContext(courseId);
     const prompt = `אתה עוזר לימודי לסטודנט בקורס "${course.name}".
@@ -2495,10 +2511,6 @@ ${hist ? "\n--- השיחה עד עכשיו ---\n" + hist + "\n--- סוף השי�
     SH.render();
     document.getElementById("ask-q-" + courseId)?.focus({ preventScroll: true });
   };
-
-  function scrollLast(courseId) {
-    requestAnimationFrame(() => document.querySelector(`#ask-thread-${CSS.escape(courseId)} .mk-turn:last-child`)?.scrollIntoView({ block: "nearest" }));
-  }
 
   SH.actions.askStop = () => ctl?.abort();
   SH.actions.askClear = (el) => {
@@ -2807,7 +2819,6 @@ ${body || "(אין מקורות)"}
     v.err = "";
     v.stage = "מחפש במודל…";
     SH.render();
-    scrollEnd();
     ctl = new AbortController();
     const mine = ctl;
     try {
@@ -2901,7 +2912,12 @@ ${body || "(אין מקורות)"}
       <div class="card-b mk-home">${form("mask-q-home", true)}${chips()}</div>
     </section>`;
 
-  SH.pages.ask = () => `<div class="wrap stack mk-page">
+  const shown = {};
+  SH.pages.ask = () => {
+    if (v.turns.length) SH.chatShow(".mk-turns", v.turns.length, shown);
+    return page();
+  };
+  const page = () => `<div class="wrap stack mk-page">
       <div class="mk-head">${U.spot("ask", "ill mk-pic")}<div><h1>שאל את המודל</h1><p class="muted">התשובות מבוססות על מה שהועלה למודל ועל מה שיש באתר, עם קישור למקור.</p></div>
       ${v.turns.length ? '<button class="btn sm" data-act="maskClear">שיחה חדשה</button>' : ""}</div>
       ${v.turns.length ? `<div class="mk-turns">${v.turns.map(turnHtml).join("")}</div>` : chips()}
@@ -2909,9 +2925,6 @@ ${body || "(אין מקורות)"}
       <div class="mk-dock">${form("mask-q", true, v.turns.length)}</div>
     </div>`;
 
-  function scrollEnd() {
-    requestAnimationFrame(() => document.querySelector(".mk-turn:last-child")?.scrollIntoView({ block: "start" }));
-  }
   function openAsk() {
     if (SH.view.page !== "ask") SH.actions.go({ dataset: { page: "ask" } });
   }
