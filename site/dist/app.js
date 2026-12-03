@@ -1909,7 +1909,7 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     const k = t.done ? "done" : t.kind || "manual";
     const r = U.relDue(t.due);
     return `<tr>
-      <td class="first" style="--c:${COLOR[k]}"><span class="ttl ${t.done ? "done" : ""}">${U.esc(t.title)}</span></td>
+      <td class="first" style="--c:${COLOR[k]}"><span class="ttl ${t.done ? "done" : ""}">${U.esc(t.title)}</span>${t.repeat === "week" ? '<span class="t-rep" title="חוזרת כל שבוע. מחיקה של המשימה הפתוחה עוצרת את החזרה.">↻ כל שבוע</span>' : ""}</td>
       ${showCourse ? `<td>${c ? `<span class="cpill"><i class="dot" style="background:${U.esc(c.color)}"></i>${U.esc(c.short || c.name)}</span>` : '<span class="muted">כללי</span>'}</td>` : ""}
       <td class="num ${t.done ? "" : r.c}">${U.esc(r.t)}</td>
       <td class="kind"><button class="kind-cell k-${k}" data-act="toggleTask" data-id="${U.esc(t.id)}" title="${t.done ? "סמן כלא בוצע" : "סמן כבוצע"}">${LABEL[k]}</button></td>
@@ -1928,6 +1928,7 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
       <input class="inp grow" type="text" id="nt-title-${key}" name="title" placeholder="משימה חדשה, למשל: לעבור על סיכום שיעור 3 לפני התרגול" required>
       ${courseId ? `<input type="hidden" name="courseId" value="${U.esc(courseId)}">` : `<select class="inp" name="courseId" id="nt-course" aria-label="קורס"><option value="">כללי</option>${opts}</select>`}
       <input class="inp" type="date" name="due" id="nt-due-${key}" aria-label="תאריך יעד">
+      <select class="inp" name="repeat" id="nt-rep-${key}" aria-label="חזרה"><option value="">פעם אחת</option><option value="week">כל שבוע</option></select>
       <label class="check"><input type="checkbox" name="required" id="nt-req-${key}"> חובה להגשה</label>
       <button class="btn primary" type="submit">${U.I.plus} הוסף</button>
     </form>`;
@@ -1963,10 +1964,41 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     </section>`;
   };
 
+  // a weekly task: marking it done opens next week's copy; undoing it takes that copy back
+  function nextDue(due) {
+    let d = U.parse(due || U.today());
+    const today = U.parse(U.today());
+    do d = U.addDays(d, 7);
+    while (d < today);
+    return U.iso(d);
+  }
+
   SH.actions.toggleTask = (el) => {
     const t = SH.state.tasks.find((x) => x.id === el.dataset.id);
     if (!t) return;
-    st.update("tasks", t.id, t.done ? { done: false, doneAt: null } : { done: true, doneAt: Date.now() });
+    if (t.done) {
+      const next = t.nextId && SH.state.tasks.find((x) => x.id === t.nextId);
+      if (next && !next.done) st.remove("tasks", next.id);
+      st.update("tasks", t.id, { done: false, doneAt: null, nextId: null });
+      return;
+    }
+    const patch = { done: true, doneAt: Date.now() };
+    if (t.repeat === "week" && !t.nextId) {
+      const id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      st.put("tasks/" + id, {
+        title: t.title,
+        courseId: t.courseId || "",
+        due: nextDue(t.due),
+        kind: t.kind === "required" ? "required" : "manual",
+        repeat: "week",
+        done: false,
+        createdAt: Date.now(),
+        source: "manual",
+      });
+      patch.nextId = id;
+      U.toast("המשימה של השבוע הבא נוספה.");
+    }
+    st.update("tasks", t.id, patch);
   };
 
   SH.actions.delTask = (el) => st.remove("tasks", el.dataset.id);
@@ -1987,8 +2019,9 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     st.add("tasks", {
       title,
       courseId: data.courseId || "",
-      due: data.due || "",
+      due: data.due || (data.repeat === "week" ? U.today() : ""),
       kind: data.required ? "required" : "manual",
+      repeat: data.repeat === "week" ? "week" : "",
       done: false,
       createdAt: Date.now(),
       source: "manual",
@@ -2342,25 +2375,48 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
   const MAX_CHARS = 100000; // the model takes 256 KB, and a Hebrew letter is two bytes
   const view = (SH.view.ask = SH.view.ask || {});
   let ctl = null;
+  const KEY = "mm-ask-";
 
+  // one running conversation per course, kept in this browser
   function slot(courseId) {
-    view[courseId] = view[courseId] || { q: "", a: "", busy: false, err: "" };
+    if (!view[courseId]) {
+      let turns = [];
+      try {
+        turns = JSON.parse(localStorage.getItem(KEY + courseId) || "[]");
+      } catch {}
+      view[courseId] = { turns: Array.isArray(turns) ? turns : [], busy: false, err: "" };
+    }
     return view[courseId];
+  }
+  function save(courseId) {
+    try {
+      localStorage.setItem(KEY + courseId, JSON.stringify(slot(courseId).turns.filter((t) => t.a).slice(-20).map((t) => ({ q: t.q, a: t.a }))));
+    } catch {}
+  }
+
+  function turnHtml(t, live) {
+    return `<article class="mk-turn">
+      <div class="chat-who">אתה</div>
+      <p class="mk-q">${U.esc(t.q)}</p>
+      <div class="chat-who a">Claude</div>
+      <div class="mk-a"><div class="md"${live ? ` id="${live}" aria-live="polite"` : ""}>${t.a ? U.md(t.a) : '<span class="muted">חושב…</span>'}</div></div>
+    </article>`;
   }
 
   SH.ui.ask = function (course) {
     const s = slot(course.id);
     const off = !SH.services.sample;
+    const live = "ask-out-" + course.id;
     return `<section class="card">
-      <div class="card-h"><h2>שאל את הקורס</h2><span class="muted small">עונה רק מתוך הסיכומים, התמלולים וחומרי הקורס</span></div>
-      <div class="card-b" style="display:grid;gap:12px">
+      <div class="card-h"><h2>שאל את הקורס</h2>${s.turns.length && !s.busy ? `<button class="btn sm" data-act="askClear" data-id="${U.esc(course.id)}">שיחה חדשה</button>` : '<span class="muted small">עונה רק מתוך הסיכומים, התמלולים וחומרי הקורס</span>'}</div>
+      <div class="card-b" style="display:grid;gap:14px">
         ${off ? '<div class="muted">השאלות זמינות כשהאתר פתוח בתוך Claude.</div>' : ""}
+        ${s.turns.length ? `<div class="mk-turns chat-thread" id="ask-thread-${U.esc(course.id)}">${s.turns.map((t, i) => turnHtml(t, s.busy && i === s.turns.length - 1 ? live : "")).join("")}</div>` : ""}
+        ${s.err ? `<div class="small" style="color:var(--t-required)">${U.esc(s.err)}</div>` : ""}
         <form class="ask-form" data-form="ask" data-id="${U.esc(course.id)}">
-          <input class="inp" id="ask-q-${U.esc(course.id)}" name="q" value="${U.esc(s.q)}" placeholder="למשל: מה ההבדל בין שיעור התעסוקה לשיעור ההשתתפות?" ${off ? "disabled" : ""} required>
+          <input class="inp" id="ask-q-${U.esc(course.id)}" name="q" autocomplete="off" placeholder="${s.turns.length ? "המשך לשאול…" : "למשל: מה ההבדל בין שיעור התעסוקה לשיעור ההשתתפות?"}" ${off ? "disabled" : ""} required>
           ${s.busy ? `<button class="btn" type="button" data-act="askStop">עצור</button>` : `<button class="btn primary" type="submit" ${off ? "disabled" : ""}>שאל</button>`}
         </form>
-        ${s.a || s.busy || s.err ? `<div class="ask-out" id="ask-out-${U.esc(course.id)}">${U.esc(s.a || (s.busy ? "חושב…" : ""))}</div>` : ""}
-        ${s.err ? `<div class="small" style="color:var(--t-required)">${U.esc(s.err)}</div>` : ""}
       </div>
     </section>`;
   };
@@ -2393,18 +2449,28 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
     const s = slot(courseId);
     const q = (data.q || "").trim();
     if (!q || s.busy) return;
-    Object.assign(s, { q, a: "", busy: true, err: "" });
+    const hist = s.turns
+      .filter((t) => t.a)
+      .slice(-4)
+      .map((t) => `שאלה: ${t.q}\nתשובה: ${t.a.slice(0, 1500)}`)
+      .join("\n\n");
+    const t = { q, a: "" };
+    s.turns.push(t);
+    s.busy = true;
+    s.err = "";
     SH.render();
+    scrollLast(courseId);
 
     const ctx = await buildContext(courseId);
     const prompt = `אתה עוזר לימודי לסטודנט בקורס "${course.name}".
 ענה בעברית, בקצרה ובבהירות, רק על סמך החומר שלמטה. בסוף התשובה ציין מאיזה שיעור או חומר היא לקוחה.
 אם התשובה לא נמצאת בחומר, אמור זאת במפורש ואל תמציא.
+זו שיחה רציפה: אם השאלה ממשיכה שאלה קודמת ("ומה לגבי…", "תסביר יותר"), ענה בהקשר שלה.
 
 --- חומר הקורס ---
 ${ctx || "(עוד אין חומר שמור לקורס הזה)"}
 --- סוף החומר ---
-
+${hist ? "\n--- השיחה עד עכשיו ---\n" + hist + "\n--- סוף השיחה ---\n" : ""}
 שאלה: ${q}`;
 
     ctl = new AbortController();
@@ -2412,21 +2478,36 @@ ${ctx || "(עוד אין חומר שמור לקורס הזה)"}
       await SH.services.ask(
         prompt,
         ({ text }) => {
-          s.a = text;
+          t.a = text;
           const out = document.getElementById("ask-out-" + courseId);
-          if (out) out.textContent = text;
+          if (out) out.innerHTML = U.md(text);
         },
         ctl.signal
       );
     } catch (e) {
-      s.a = e?.text || s.a;
+      t.a = e?.text || t.a;
       if (e?.code !== "cancelled") s.err = ERR[e?.code] || "התשובה לא הושלמה. נסה שוב.";
+      else if (!t.a) t.a = "נעצר.";
     }
+    if (!t.a) s.turns.pop();
     s.busy = false;
+    save(courseId);
     SH.render();
+    document.getElementById("ask-q-" + courseId)?.focus({ preventScroll: true });
   };
 
+  function scrollLast(courseId) {
+    requestAnimationFrame(() => document.querySelector(`#ask-thread-${CSS.escape(courseId)} .mk-turn:last-child`)?.scrollIntoView({ block: "nearest" }));
+  }
+
   SH.actions.askStop = () => ctl?.abort();
+  SH.actions.askClear = (el) => {
+    const s = slot(el.dataset.id);
+    s.turns = [];
+    s.err = "";
+    save(el.dataset.id);
+    SH.render();
+  };
 })();
 ;
 // "Ask Moodle": answers from everything the university's Moodle holds for the student's
@@ -2438,6 +2519,20 @@ ${ctx || "(עוד אין חומר שמור לקורס הזה)"}
   const U = SH.utils;
   const st = SH.store;
   const v = (SH.view.mask = SH.view.mask || { turns: [], busy: false, err: "", stage: "" });
+  // the conversation stays in this browser between visits
+  const KEY = "mm-mask";
+  if (!v.loaded) {
+    v.loaded = true;
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+      if (Array.isArray(saved) && !v.turns.length) v.turns = saved;
+    } catch {}
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(v.turns.filter((t) => t.a && !t.busy).slice(-20).map(({ q, a, srcs, ids, note }) => ({ q, a, srcs, ids, note }))));
+    } catch {}
+  }
   const CORE = "core";
   const enc = new TextEncoder();
   const bytes = (s) => enc.encode(s).length;
@@ -2741,7 +2836,9 @@ ${body || "(אין מקורות)"}
     t.busy = false;
     v.busy = false;
     v.stage = "";
+    save();
     SH.render();
+    document.getElementById("mask-q")?.focus({ preventScroll: true });
   }
 
   // ---------- drawing ----------
@@ -2779,7 +2876,9 @@ ${body || "(אין מקורות)"}
     const order = t.busy ? [] : cited(t);
     const live = t.busy ? ' id="mask-live" aria-live="polite"' : "";
     return `<article class="mk-turn">
+      <div class="chat-who">אתה</div>
       <p class="mk-q">${U.esc(t.q)}</p>
+      <div class="chat-who a">המודל</div>
       <div class="mk-a"><div class="md"${live}>${t.a ? answerHtml(t) : `<span class="muted">${U.esc(v.stage || "חושב…")}</span>`}</div>
       ${t.note ? `<p class="muted small">${U.esc(t.note)}</p>` : ""}
       ${order.length ? `<div class="mk-srcs"><span class="muted small">מקורות</span>${order.map((n, i) => sourceRow(t, n, i)).join("")}</div>` : ""}
@@ -2787,10 +2886,10 @@ ${body || "(אין מקורות)"}
     </article>`;
   }
 
-  function form(id, big) {
+  function form(id, big, more) {
     const off = !SH.services.sample;
     return `<form class="mk-form${big ? " big" : ""}" data-form="mask">
-      <input class="inp" id="${id}" name="q" autocomplete="off" maxlength="500" placeholder="שאל כל דבר על הקורסים שלך" aria-label="שאלה למודל" ${off ? "disabled" : ""} required>
+      <input class="inp" id="${id}" name="q" autocomplete="off" maxlength="500" placeholder="${more ? "המשך לשאול, או שאל משהו חדש…" : "שאל כל דבר על הקורסים שלך"}" aria-label="שאלה למודל" ${off ? "disabled" : ""} required>
       ${v.busy ? '<button class="btn" type="button" data-act="maskStop">עצור</button>' : `<button class="btn primary" type="submit" ${off ? "disabled" : ""}>שאל</button>`}
     </form>${off ? '<p class="muted small" style="margin:0">השאלות זמינות כשהאתר פתוח בתוך Claude.</p>' : ""}`;
   }
@@ -2807,7 +2906,7 @@ ${body || "(אין מקורות)"}
       ${v.turns.length ? '<button class="btn sm" data-act="maskClear">שיחה חדשה</button>' : ""}</div>
       ${v.turns.length ? `<div class="mk-turns">${v.turns.map(turnHtml).join("")}</div>` : chips()}
       ${v.err ? `<p class="mk-err">${U.esc(v.err)}</p>` : ""}
-      <div class="mk-dock">${form("mask-q", true)}</div>
+      <div class="mk-dock">${form("mask-q", true, v.turns.length)}</div>
     </div>`;
 
   function scrollEnd() {
@@ -2831,6 +2930,7 @@ ${body || "(אין מקורות)"}
     ctl?.abort();
     v.turns = [];
     v.err = "";
+    save();
     SH.render();
   };
   SH.actions.maskCopy = (el) => {

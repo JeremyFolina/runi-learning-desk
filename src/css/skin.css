@@ -2524,3 +2524,24 @@ a.mk-src:hover .mk-src-t, button.mk-src:hover .mk-src-t { text-decoration: under
 .phead-full .phead-in { position: relative; align-items: flex-start; padding-block: clamp(18px, 2.6vw, 40px) 0; }
 .phead-full h1 { color: #012b53; }
 .phead-full p { color: #31506b; }
+
+/* weekly tasks */
+.t-rep {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  white-space: nowrap;
+}
+
+/* conversations ("שאל את המודל", "שאל את הקורס"): who said what, one after another */
+.mk-turn { gap: 6px; }
+.mk-turn + .mk-turn { border-top: 1px dashed var(--line); padding-top: 22px; }
+.chat-who { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.chat-who.a { margin-top: 6px; color: var(--accent); }
+.mk-q { justify-self: start; }
+.chat-thread { gap: 18px; max-height: min(70vh, 720px); overflow-y: auto; padding-inline-end: 4px; }
+.chat-thread .mk-a { padding: 14px 16px; }

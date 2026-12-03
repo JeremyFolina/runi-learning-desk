@@ -7,6 +7,20 @@
   const U = SH.utils;
   const st = SH.store;
   const v = (SH.view.mask = SH.view.mask || { turns: [], busy: false, err: "", stage: "" });
+  // the conversation stays in this browser between visits
+  const KEY = "mm-mask";
+  if (!v.loaded) {
+    v.loaded = true;
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+      if (Array.isArray(saved) && !v.turns.length) v.turns = saved;
+    } catch {}
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(v.turns.filter((t) => t.a && !t.busy).slice(-20).map(({ q, a, srcs, ids, note }) => ({ q, a, srcs, ids, note }))));
+    } catch {}
+  }
   const CORE = "core";
   const enc = new TextEncoder();
   const bytes = (s) => enc.encode(s).length;
@@ -310,7 +324,9 @@ ${body || "(אין מקורות)"}
     t.busy = false;
     v.busy = false;
     v.stage = "";
+    save();
     SH.render();
+    document.getElementById("mask-q")?.focus({ preventScroll: true });
   }
 
   // ---------- drawing ----------
@@ -348,7 +364,9 @@ ${body || "(אין מקורות)"}
     const order = t.busy ? [] : cited(t);
     const live = t.busy ? ' id="mask-live" aria-live="polite"' : "";
     return `<article class="mk-turn">
+      <div class="chat-who">אתה</div>
       <p class="mk-q">${U.esc(t.q)}</p>
+      <div class="chat-who a">המודל</div>
       <div class="mk-a"><div class="md"${live}>${t.a ? answerHtml(t) : `<span class="muted">${U.esc(v.stage || "חושב…")}</span>`}</div>
       ${t.note ? `<p class="muted small">${U.esc(t.note)}</p>` : ""}
       ${order.length ? `<div class="mk-srcs"><span class="muted small">מקורות</span>${order.map((n, i) => sourceRow(t, n, i)).join("")}</div>` : ""}
@@ -356,10 +374,10 @@ ${body || "(אין מקורות)"}
     </article>`;
   }
 
-  function form(id, big) {
+  function form(id, big, more) {
     const off = !SH.services.sample;
     return `<form class="mk-form${big ? " big" : ""}" data-form="mask">
-      <input class="inp" id="${id}" name="q" autocomplete="off" maxlength="500" placeholder="שאל כל דבר על הקורסים שלך" aria-label="שאלה למודל" ${off ? "disabled" : ""} required>
+      <input class="inp" id="${id}" name="q" autocomplete="off" maxlength="500" placeholder="${more ? "המשך לשאול, או שאל משהו חדש…" : "שאל כל דבר על הקורסים שלך"}" aria-label="שאלה למודל" ${off ? "disabled" : ""} required>
       ${v.busy ? '<button class="btn" type="button" data-act="maskStop">עצור</button>' : `<button class="btn primary" type="submit" ${off ? "disabled" : ""}>שאל</button>`}
     </form>${off ? '<p class="muted small" style="margin:0">השאלות זמינות כשהאתר פתוח בתוך Claude.</p>' : ""}`;
   }
@@ -376,7 +394,7 @@ ${body || "(אין מקורות)"}
       ${v.turns.length ? '<button class="btn sm" data-act="maskClear">שיחה חדשה</button>' : ""}</div>
       ${v.turns.length ? `<div class="mk-turns">${v.turns.map(turnHtml).join("")}</div>` : chips()}
       ${v.err ? `<p class="mk-err">${U.esc(v.err)}</p>` : ""}
-      <div class="mk-dock">${form("mask-q", true)}</div>
+      <div class="mk-dock">${form("mask-q", true, v.turns.length)}</div>
     </div>`;
 
   function scrollEnd() {
@@ -400,6 +418,7 @@ ${body || "(אין מקורות)"}
     ctl?.abort();
     v.turns = [];
     v.err = "";
+    save();
     SH.render();
   };
   SH.actions.maskCopy = (el) => {

@@ -6,25 +6,48 @@
   const MAX_CHARS = 100000; // the model takes 256 KB, and a Hebrew letter is two bytes
   const view = (SH.view.ask = SH.view.ask || {});
   let ctl = null;
+  const KEY = "mm-ask-";
 
+  // one running conversation per course, kept in this browser
   function slot(courseId) {
-    view[courseId] = view[courseId] || { q: "", a: "", busy: false, err: "" };
+    if (!view[courseId]) {
+      let turns = [];
+      try {
+        turns = JSON.parse(localStorage.getItem(KEY + courseId) || "[]");
+      } catch {}
+      view[courseId] = { turns: Array.isArray(turns) ? turns : [], busy: false, err: "" };
+    }
     return view[courseId];
+  }
+  function save(courseId) {
+    try {
+      localStorage.setItem(KEY + courseId, JSON.stringify(slot(courseId).turns.filter((t) => t.a).slice(-20).map((t) => ({ q: t.q, a: t.a }))));
+    } catch {}
+  }
+
+  function turnHtml(t, live) {
+    return `<article class="mk-turn">
+      <div class="chat-who">אתה</div>
+      <p class="mk-q">${U.esc(t.q)}</p>
+      <div class="chat-who a">Claude</div>
+      <div class="mk-a"><div class="md"${live ? ` id="${live}" aria-live="polite"` : ""}>${t.a ? U.md(t.a) : '<span class="muted">חושב…</span>'}</div></div>
+    </article>`;
   }
 
   SH.ui.ask = function (course) {
     const s = slot(course.id);
     const off = !SH.services.sample;
+    const live = "ask-out-" + course.id;
     return `<section class="card">
-      <div class="card-h"><h2>שאל את הקורס</h2><span class="muted small">עונה רק מתוך הסיכומים, התמלולים וחומרי הקורס</span></div>
-      <div class="card-b" style="display:grid;gap:12px">
+      <div class="card-h"><h2>שאל את הקורס</h2>${s.turns.length && !s.busy ? `<button class="btn sm" data-act="askClear" data-id="${U.esc(course.id)}">שיחה חדשה</button>` : '<span class="muted small">עונה רק מתוך הסיכומים, התמלולים וחומרי הקורס</span>'}</div>
+      <div class="card-b" style="display:grid;gap:14px">
         ${off ? '<div class="muted">השאלות זמינות כשהאתר פתוח בתוך Claude.</div>' : ""}
+        ${s.turns.length ? `<div class="mk-turns chat-thread" id="ask-thread-${U.esc(course.id)}">${s.turns.map((t, i) => turnHtml(t, s.busy && i === s.turns.length - 1 ? live : "")).join("")}</div>` : ""}
+        ${s.err ? `<div class="small" style="color:var(--t-required)">${U.esc(s.err)}</div>` : ""}
         <form class="ask-form" data-form="ask" data-id="${U.esc(course.id)}">
-          <input class="inp" id="ask-q-${U.esc(course.id)}" name="q" value="${U.esc(s.q)}" placeholder="למשל: מה ההבדל בין שיעור התעסוקה לשיעור ההשתתפות?" ${off ? "disabled" : ""} required>
+          <input class="inp" id="ask-q-${U.esc(course.id)}" name="q" autocomplete="off" placeholder="${s.turns.length ? "המשך לשאול…" : "למשל: מה ההבדל בין שיעור התעסוקה לשיעור ההשתתפות?"}" ${off ? "disabled" : ""} required>
           ${s.busy ? `<button class="btn" type="button" data-act="askStop">עצור</button>` : `<button class="btn primary" type="submit" ${off ? "disabled" : ""}>שאל</button>`}
         </form>
-        ${s.a || s.busy || s.err ? `<div class="ask-out" id="ask-out-${U.esc(course.id)}">${U.esc(s.a || (s.busy ? "חושב…" : ""))}</div>` : ""}
-        ${s.err ? `<div class="small" style="color:var(--t-required)">${U.esc(s.err)}</div>` : ""}
       </div>
     </section>`;
   };
@@ -57,18 +80,28 @@
     const s = slot(courseId);
     const q = (data.q || "").trim();
     if (!q || s.busy) return;
-    Object.assign(s, { q, a: "", busy: true, err: "" });
+    const hist = s.turns
+      .filter((t) => t.a)
+      .slice(-4)
+      .map((t) => `שאלה: ${t.q}\nתשובה: ${t.a.slice(0, 1500)}`)
+      .join("\n\n");
+    const t = { q, a: "" };
+    s.turns.push(t);
+    s.busy = true;
+    s.err = "";
     SH.render();
+    scrollLast(courseId);
 
     const ctx = await buildContext(courseId);
     const prompt = `אתה עוזר לימודי לסטודנט בקורס "${course.name}".
 ענה בעברית, בקצרה ובבהירות, רק על סמך החומר שלמטה. בסוף התשובה ציין מאיזה שיעור או חומר היא לקוחה.
 אם התשובה לא נמצאת בחומר, אמור זאת במפורש ואל תמציא.
+זו שיחה רציפה: אם השאלה ממשיכה שאלה קודמת ("ומה לגבי…", "תסביר יותר"), ענה בהקשר שלה.
 
 --- חומר הקורס ---
 ${ctx || "(עוד אין חומר שמור לקורס הזה)"}
 --- סוף החומר ---
-
+${hist ? "\n--- השיחה עד עכשיו ---\n" + hist + "\n--- סוף השיחה ---\n" : ""}
 שאלה: ${q}`;
 
     ctl = new AbortController();
@@ -76,19 +109,34 @@ ${ctx || "(עוד אין חומר שמור לקורס הזה)"}
       await SH.services.ask(
         prompt,
         ({ text }) => {
-          s.a = text;
+          t.a = text;
           const out = document.getElementById("ask-out-" + courseId);
-          if (out) out.textContent = text;
+          if (out) out.innerHTML = U.md(text);
         },
         ctl.signal
       );
     } catch (e) {
-      s.a = e?.text || s.a;
+      t.a = e?.text || t.a;
       if (e?.code !== "cancelled") s.err = ERR[e?.code] || "התשובה לא הושלמה. נסה שוב.";
+      else if (!t.a) t.a = "נעצר.";
     }
+    if (!t.a) s.turns.pop();
     s.busy = false;
+    save(courseId);
     SH.render();
+    document.getElementById("ask-q-" + courseId)?.focus({ preventScroll: true });
   };
 
+  function scrollLast(courseId) {
+    requestAnimationFrame(() => document.querySelector(`#ask-thread-${CSS.escape(courseId)} .mk-turn:last-child`)?.scrollIntoView({ block: "nearest" }));
+  }
+
   SH.actions.askStop = () => ctl?.abort();
+  SH.actions.askClear = (el) => {
+    const s = slot(el.dataset.id);
+    s.turns = [];
+    s.err = "";
+    save(el.dataset.id);
+    SH.render();
+  };
 })();
