@@ -84,6 +84,9 @@
     return sets[courseId];
   }
 
+  // shared with the course page's file list
+  SH.library = { loadCore, loadMat };
+
   // ---------- Hebrew search ----------
   const STOP = new Set("של על עם את זה זו זאת הוא היא הם הן אני לי לך לו לה לנו יש אין מה מי איך כמה מתי איפה האם כל או גם רק לא כן אם כי אבל עוד יותר הכי בין אחרי לפני עד כמו the of and to in a is for".split(" "));
   // words a student asks with, next to the words Moodle uses

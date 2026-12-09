@@ -7,7 +7,7 @@
 - Moodle, בלי דפדפן: כל הקריאות למודל עוברות דרך הכלי Bash עם הסקריפט ~/.runi-desk/moodle.sh <wsfunction> [שם=ערך ...]. הוא קורא ל-API של אפליקציית Moodle עם מפתח ששמור במחשב, ומחזיר JSON. הוא מאפשר רק פונקציות קריאה. פרמטרים של מערך נכתבים כך: courseids[0]=2701533 courseids[1]=2701532 .
   להורדת קובץ (fileurl שחזר מה-API): ~/.runi-desk/moodle-file.sh <fileurl> <נתיב מקומי>. שמור הורדות בתיקייה זמנית ומחק אותן בסוף.
   לעולם אל תקרא, תדפיס או תעתיק את הקובץ ~/.runi-desk/moodle-token, ואל תכתוב את המפתח לשום מקום. השתמש רק בסקריפטים.
-  אל תשתמש בדפדפן בריצה הזו.
+  אל תשתמש בדפדפן בריצה הזו, חוץ משלב 3ב (תחנת המידע).
 - Panopto, בלי דפדפן: {{PY}} -I ~/.runi-desk/panopto.py (login, sessions, srt). הוא רק קורא. לעולם אל תקרא או תדפיס את ~/.runi-desk/panopto-cookies.txt.
 - userid במודל: {{MOODLE_USER_ID}}.
 - מסד הנתונים: הכלי ArtifactData (טען עם ToolSearch), url תמיד {{ARTIFACT_URL}} . כתוב ב-batch כשיש יותר משתי כתיבות. בכל עדכון למסמך קיים העבר if_version מהקריאה האחרונה.
@@ -39,6 +39,14 @@
 - הרץ ~/.runi-desk/moodle.sh core_calendar_get_action_events_by_timesort timesortfrom=<עכשיו פחות 3 ימים, שניות> timesortto=<עכשיו ועוד 120 יום, שניות> limitnum=50 . כל אירוע של מטלה או בוחן שעוד לא קיים: events (kind מתאים), ומטלת הגשה גם כמשימה kind "required".
 - הרץ ~/.runi-desk/moodle.sh mod_assign_get_assignments עם courseids[0]=... לכל הקורסים באוסף courses, והוסף מטלות חדשות עם duedate עתידי שעוד לא קיימות.
 - הרץ ~/.runi-desk/moodle.sh gradereport_overview_get_course_grades . לכל קורס מהאוסף courses שה-grade שלו אינו "-" והשתנה, כתוב grades/<courseId> עם {grade, credits} (שמור credits קיים).
+
+## שלב 3ב: תחנת המידע, ציונים ולוח בחינות (פעם ביום, בדפדפן, קריאה בלבד)
+דלג על השלב אם system/yedion.checkedAt הוא מהיום (שעון ישראל), אלא אם הריצה הזו הופעלה ידנית אחרי התחברות.
+1. טען את כלי הדפדפן המובנה (mcp__Claude_Browser__ או mcp__remote-devices__Claude_Browser__, עם ToolSearch). אם אין כאלה, דלג על השלב.
+2. פתח https://yedion.runi.ac.il/yedion/login.aspx?Type=S עם preview_start, חכה כמה שניות וקרא את הדף עם get_page_text. אם הגעת לדף כניסה (שדות שם משתמש וסיסמה, או כתובת my.policy / auth.runi.ac.il שלא ממשיכה הלאה): כתוב system/yedion עם {status:"login", checkedAt: עכשיו ISO} (שמור את transcript הקיים), סגור את הלשונית ודלג על השלב. לעולם אל תקליד שם משתמש או סיסמה, ואל תלחץ על כספים, תשלום, טפסים, פניות או הרשמה.
+3. לוח בחינות: בתפריט הראשי לחץ "בחינות" ואז "לוח בחינות". בטופס השאר את השנה הנוכחית, בחר את הסמסטר הנוכחי ו"כל המועדים", ולחץ "ביצוע". קרא את הטקסט. לכל שורה (מועד, שם קורס, תאריך, שעת התחלה, חדר, סטטוס רישום): מצא את הקורס באוסף courses לפי השם (קורס שאין לו מסמך באוסף לא נכנס). כתוב או עדכן events/yedion-<moodleId>-<מועד> עם {courseId, kind:"exam", title:"מבחן מועד א׳ – <שם>" (או "מועד ב׳ – <שם>" וכן הלאה), date (YYYY-MM-DD), time, details (רשום / לא רשום, והחדר אם נקבע), source:"תחנת המידע"}. כתוב רק אם משהו השתנה. אם כבר קיים אירוע לאותו מבחן באותו תאריך (מהמודל או מהיומן), אל תיצור כפילות.
+4. ציונים: אם בראש הדפים מופיעה ההודעה "עקב החוב הכספי המידע המוצג בתחנת המידע הינו חלקי" ובתפריט אין פריט עם המילה "ציונים", כתוב system/yedion עם status:"debt" ו-checkedAt. אחרת, פתח מהתפריט את פריט הציונים (למשל "ציונים" או "גליון ציונים", כל השנים) וקרא את הטבלה: לכל קורס שנה, סמסטר, שם, נקודות זכות וציון סופי. כתוב system/yedion עם {status:"ok", checkedAt, gradesAt: עכשיו, transcript:[{year, semester, name, credits, grade}]}. בנוסף, לכל קורס מהאוסף courses שיש לו ציון סופי בתחנת המידע, כתוב grades/<courseId> עם {grade, credits} (נקודות הזכות מתחנת המידע; ציון מתחנת המידע גובר על ציון מהמודל).
+5. סגור את הלשונית שפתחת. ציין ב-message של system/status אם נמצא ציון חדש או מבחן שהשתנה.
 
 ## שלב 4: סיכומי הקלטות מ-Panopto (רק לקורסים עם autoSummaries: true)
 אם באוסף courses אין אף קורס עם autoSummaries: true, דלג על השלב הזה.

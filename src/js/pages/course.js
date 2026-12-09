@@ -8,13 +8,14 @@
     ["sums", "סיכומים"],
     ["exams", "מבחנים והכנה"],
     ["cards", "כרטיסיות"],
+    ["files", "קבצים"],
     ["ask", "שאל את הקורס"],
     ["enrich", "העשרה"],
     ["board", "הודעות"],
   ];
 
   // a drawing for each part of the course
-  const TAB_ILL = { tasks: "tasks", sums: "notes", exams: "exams", cards: "cards", ask: "ask", enrich: "sea", board: "column" };
+  const TAB_ILL = { tasks: "tasks", sums: "notes", exams: "exams", cards: "cards", files: "courses", ask: "ask", enrich: "sea", board: "column" };
 
   function lecturers(c) {
     const ls = c.lecturers || [];
@@ -67,6 +68,7 @@
     if (tab === "sums") body = SH.ui.summaries(c.id);
     if (tab === "exams") body = SH.ui.exams(c);
     if (tab === "cards") body = art(SH.ui.flashcards(c.id));
+    if (tab === "files") body = SH.ui.files(c);
     if (tab === "ask") body = art(SH.ui.ask(c));
     if (tab === "enrich") body = art(SH.ui.enrich(c.id));
     if (tab === "board") body = art(SH.ui.board(c.id));

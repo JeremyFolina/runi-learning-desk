@@ -153,6 +153,13 @@ When the student connected Google Calendar after the install ("חיברתי את
 4. The bot: in `~/.runi-desk/settings.json` set `CALENDAR` to true and `TIMETABLE_CALENDAR_ID`, refill `prompts/bot.md` as in step 8 (keeping the calendar blocks) and update the task with `mcp__scheduled-tasks__update_scheduled_task` (prompt only).
 5. Tell the student the timetable now comes from their calendar.
 
+## Connecting the information station (grades and exam dates)
+
+Once a day the bot also reads the official exam timetable and the final grades from the student information station (`yedion.runi.ac.il`), through the Claude app's built-in browser, read only. That needs the student to be signed in there; nothing else is set up.
+1. Open `https://yedion.runi.ac.il/yedion/login.aspx?Type=S` in the built-in browser (`preview_start`) and ask the student to sign in there themselves. Never type the username or password.
+2. When they say they are signed in, run the bot once (Scheduled → My Moodle → Run now, or `mcp__scheduled-tasks__run_scheduled_task`).
+3. The grades page shows the status: signed in, not signed in, or grades hidden by the station because of an open balance in Finance (then they appear on the first run after it is settled).
+
 ## Windows
 
 Only on Windows (`uname -s` gave `MINGW...` or `MSYS...`). The Bash tool is Git Bash.

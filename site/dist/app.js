@@ -244,6 +244,7 @@ window.SH = { ui: {}, pages: {}, actions: {}, forms: {}, view: {} };
   const DOCS = {
     system: "system/status",
     config: "system/config",
+    yedion: "system/yedion",
     bannerPrefs: "prefs/banner",
     bellPrefs: "prefs/bell",
     boardPrefs: "prefs/board",
@@ -2608,6 +2609,9 @@ ${hist ? "\n--- השיחה עד עכשיו ---\n" + hist + "\n--- סוף השי�
     return sets[courseId];
   }
 
+  // shared with the course page's file list
+  SH.library = { loadCore, loadMat };
+
   // ---------- Hebrew search ----------
   const STOP = new Set("של על עם את זה זו זאת הוא היא הם הן אני לי לך לו לה לנו יש אין מה מי איך כמה מתי איפה האם כל או גם רק לא כן אם כי אבל עוד יותר הכי בין אחרי לפני עד כמו the of and to in a is for".split(" "));
   // words a student asks with, next to the words Moodle uses
@@ -2959,6 +2963,84 @@ ${body || "(אין מקורות)"}
   SH.maskDebug = { gather, coursesIn, promptFor };
 })();
 ;
+// Course files: every slide deck, exercise, exam and document on the course's Moodle page,
+// grouped by kind, each a link that opens it in Moodle. The list comes from the
+// "ask Moodle" library the bot keeps (collection "library"); no file is stored in the site.
+(function () {
+  const U = SH.utils;
+  const v = (SH.view.files = SH.view.files || { docs: {}, busy: {}, q: "" });
+  const GROUPS = [
+    ["slides", "מצגות והרצאות"],
+    ["exercise", "תרגילים ופתרונות"],
+    ["exam", "מבחנים ובחנים לדוגמה"],
+    ["material", "חומרי קריאה ומסמכים"],
+    ["syllabus", "סילבוס"],
+  ];
+
+  function load(courseId) {
+    if (v.docs[courseId] || v.busy[courseId] || !SH.library) return;
+    v.busy[courseId] = true;
+    Promise.all([SH.library.loadMat(courseId), SH.library.loadCore()])
+      .then(([mat, core]) => {
+        v.docs[courseId] = mat.concat(core.filter((d) => d.courseId === courseId));
+      })
+      .catch(() => {
+        v.docs[courseId] = [];
+      })
+      .finally(() => {
+        v.busy[courseId] = false;
+        SH.render();
+      });
+  }
+
+  const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
+
+  SH.ui.files = function (course) {
+    const docs = v.docs[course.id];
+    if (!docs) {
+      load(course.id);
+      return `<section class="card"><div class="empty"><b>טוען את רשימת הקבצים…</b></div></section>`;
+    }
+    const q = (v.q || "").trim().toLowerCase();
+    const seen = new Set();
+    const files = docs.filter((d) => {
+      if (!GROUPS.some(([k]) => k === d.kind)) return false;
+      if (q && !String(d.title || "").toLowerCase().includes(q)) return false;
+      const key = d.kind + "|" + d.title + "|" + d.url;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const groups = GROUPS.map(([k, label]) => [label, files.filter((d) => d.kind === k).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.title).localeCompare(String(b.title), "he"))]).filter(([, l]) => l.length);
+    const search = `<input class="inp fl-q" type="search" id="fl-q-${U.esc(course.id)}" data-change="filesQ" value="${U.esc(v.q || "")}" placeholder="חיפוש קובץ לפי שם" aria-label="חיפוש קובץ">`;
+    if (!docs.length) {
+      return `<section class="card"><div class="empty"><b>עוד אין קבצים</b>הבוט אוסף את הקבצים מהמודל בכל ריצה. אחרי הריצה הבאה הם יופיעו כאן.</div></section>`;
+    }
+    return `<section class="card">
+      <div class="card-h"><h2>קבצי הקורס במודל</h2>${search}</div>
+      <p class="muted small" style="margin:0 0 10px">לחיצה על קובץ פותחת אותו במודל (צריך להיות מחובר למודל בדפדפן).</p>
+      ${groups.length ? groups
+        .map(([label, list]) => `<div class="fl-group"><h3>${U.esc(label)} <span class="muted small">${list.length}</span></h3><ul class="fl-list">${list
+          .map((d) => {
+            const url = safeUrl(d.url);
+            const parts = String(d.title || "קובץ").split(" · ");
+            const file = parts.pop();
+            const name = U.esc(file) + (parts.length ? ` <span class="muted small">${U.esc(parts.join(" · "))}</span>` : "");
+            const when = d.date ? `<span class="muted small">${U.esc(U.short(d.date))}</span>` : "";
+            return `<li>${url ? `<a href="${U.esc(url)}" target="_blank" rel="noopener">${name}</a>` : `<span>${name}</span>`}${when}</li>`;
+          })
+          .join("")}</ul></div>`)
+        .join("") : '<p class="muted">לא נמצא קובץ בשם הזה.</p>'}
+    </section>`;
+  };
+
+  SH.changes = SH.changes || {};
+  SH.changes.filesQ = (el) => {
+    v.q = el.value;
+    SH.render();
+  };
+})();
+;
 // Enrichment for non-analytic courses: famous studies, real-life examples,
 // and recommendations (podcasts, talks, books), built against the syllabus.
 (function () {
@@ -3104,7 +3186,8 @@ ${body || "(אין מקורות)"}
   };
 })();
 ;
-// Grades and weighted average. Grades come from Moodle; credits you set once.
+// Grades and weighted average. Grades come from Moodle and from the student information station
+// (system/yedion, filled by the bot when the student is signed in there); credits you set once.
 (function () {
   const U = SH.utils;
   const st = SH.store;
@@ -3144,9 +3227,44 @@ ${body || "(אין מקורות)"}
           )
           .join("")}</tbody>
       </table></div>
-      <div class="legend">ציונים שיתפרסמו במודל ייכנסו לכאן אוטומטית. אפשר גם להזין ידנית.</div>
+      <div class="legend">ציונים שיתפרסמו במודל או בתחנת המידע ייכנסו לכאן אוטומטית. אפשר גם להזין ידנית.</div>
+      ${yedion()}
     </section>`;
   };
+
+  // what the bot last saw in the student information station, and the full grade sheet from there
+  function yedion() {
+    const y = SH.state.yedion || {};
+    if (!y.status) return "";
+    const when = y.checkedAt ? " · נבדק " + U.long(String(y.checkedAt).slice(0, 10)) : "";
+    const note = {
+      ok: "תחנת המידע: מחובר",
+      login: "תחנת המידע: לא מחובר. כדי שהבוט יקרא ציונים ומבחנים משם, התחבר לתחנת המידע בדפדפן של אפליקציית Claude.",
+      debt: "תחנת המידע מסתירה כרגע את הציונים בגלל חוב בכספים. אחרי שהחוב ייסגר, הבוט יקרא אותם בריצה הבאה.",
+    }[y.status] || "";
+    const rows = Array.isArray(y.transcript) ? y.transcript.filter((r) => r && r.name) : [];
+    let sum = 0;
+    let w = 0;
+    rows.forEach((r) => {
+      const g = parseFloat(r.grade);
+      const k = parseFloat(r.credits);
+      if (!isNaN(g) && !isNaN(k) && k > 0) {
+        sum += g * k;
+        w += k;
+      }
+    });
+    const table = rows.length
+      ? `<details class="yd-sheet"><summary>גיליון ציונים מלא מתחנת המידע (${rows.length} קורסים${w ? " · ממוצע " + (sum / w).toFixed(1) : ""})</summary>
+          <div class="scrollx"><table class="grades">
+            <thead><tr><th>שנה</th><th>סמסטר</th><th>קורס</th><th>נ״ז</th><th>ציון</th></tr></thead>
+            <tbody>${rows
+              .map((r) => `<tr><td>${U.esc(r.year ?? "")}</td><td>${U.esc(r.semester ?? "")}</td><td>${U.esc(r.name)}</td><td>${U.esc(r.credits ?? "")}</td><td>${U.esc(r.grade ?? "")}</td></tr>`)
+              .join("")}</tbody>
+          </table></div>
+        </details>`
+      : "";
+    return `<div class="legend yd-note">${U.esc(note)}${U.esc(when)}</div>${table}`;
+  }
 
   function save(id, patch) {
     const cur = SH.state.grades.find((x) => x.id === id) || {};
@@ -3355,13 +3473,14 @@ ${body || "(אין מקורות)"}
     ["sums", "סיכומים"],
     ["exams", "מבחנים והכנה"],
     ["cards", "כרטיסיות"],
+    ["files", "קבצים"],
     ["ask", "שאל את הקורס"],
     ["enrich", "העשרה"],
     ["board", "הודעות"],
   ];
 
   // a drawing for each part of the course
-  const TAB_ILL = { tasks: "tasks", sums: "notes", exams: "exams", cards: "cards", ask: "ask", enrich: "sea", board: "column" };
+  const TAB_ILL = { tasks: "tasks", sums: "notes", exams: "exams", cards: "cards", files: "courses", ask: "ask", enrich: "sea", board: "column" };
 
   function lecturers(c) {
     const ls = c.lecturers || [];
@@ -3414,6 +3533,7 @@ ${body || "(אין מקורות)"}
     if (tab === "sums") body = SH.ui.summaries(c.id);
     if (tab === "exams") body = SH.ui.exams(c);
     if (tab === "cards") body = art(SH.ui.flashcards(c.id));
+    if (tab === "files") body = SH.ui.files(c);
     if (tab === "ask") body = art(SH.ui.ask(c));
     if (tab === "enrich") body = art(SH.ui.enrich(c.id));
     if (tab === "board") body = art(SH.ui.board(c.id));

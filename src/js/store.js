@@ -20,6 +20,7 @@
   const DOCS = {
     system: "system/status",
     config: "system/config",
+    yedion: "system/yedion",
     bannerPrefs: "prefs/banner",
     bellPrefs: "prefs/bell",
     boardPrefs: "prefs/board",
