@@ -10,7 +10,7 @@
   // ---------- routing (bare #tokens only) ----------
   function fromHash() {
     const h = (location.hash || "").slice(1);
-    if (h === "general" || h === "ask") v.page = h;
+    if (h === "general" || h === "ask" || h === "write") v.page = h;
     else if (h.startsWith("c-")) {
       v.page = "course";
       v.courseId = h.slice(2);
@@ -63,6 +63,8 @@
   const FIELD = /^(INPUT|TEXTAREA|SELECT)$/;
 
   function morph(from, to) {
+    // a tool that draws into its own element (the handwriting page) is left alone
+    if (from.hasAttribute("data-keep") && to.hasAttribute("data-keep")) return;
     if (from.isEqualNode(to)) return;
     for (const a of Array.from(from.attributes)) if (!to.hasAttribute(a.name)) from.removeAttribute(a.name);
     for (const a of Array.from(to.attributes)) if (from.getAttribute(a.name) !== a.value) from.setAttribute(a.name, a.value);

@@ -28,4 +28,5 @@ js/components/grades.js
 js/pages/dashboard.js
 js/pages/course.js
 js/pages/general.js
+js/pages/handwriting.js
 js/app.js

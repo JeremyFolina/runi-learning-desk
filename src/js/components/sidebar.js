@@ -28,6 +28,7 @@
           <nav class="tb-nav" aria-label="ראשי">
             ${link("dash", "בית")}
             ${link("ask", "שאל את המודל")}
+            ${link("write", "כתב יד")}
             ${link("general", "כללי")}
             <a class="tb-link" href="${U.esc(moodle)}" target="_blank" rel="noopener">Moodle ${U.I.ext}</a>
           </nav>

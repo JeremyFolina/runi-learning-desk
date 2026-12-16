@@ -184,6 +184,17 @@
       return snap.docs.map((d) => d.data());
     },
 
+    // the student's own letters for the handwriting page
+    async handwriting() {
+      if (!db) return [];
+      try {
+        const snap = await db.collection("handwriting").limit(300).get();
+        return snap.docs.map((d) => d.data());
+      } catch {
+        return [];
+      }
+    },
+
     async allSources() {
       if (!db) return [];
       try {

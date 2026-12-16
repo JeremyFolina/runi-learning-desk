@@ -88,7 +88,7 @@ Each lesson: `{day: 0-6 (0 = Sunday), start: "HH:MM", end: "HH:MM", type: "הר�
 
 1. Copy the `site/` folder from this skill into the working directory.
 2. Publish with the Artifact tool: `file_path` = the copied `index.html`, `root` = the copied site folder, `files` = every other file in it mapped to the same relative path (`dist/...`, `img/...`; the sources are in `src/` and are not published). `icon`: `book`. `title`: `My Moodle`.
-   `capabilities`: `{"db": {}, "sample": {}}`, and add `"mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}` only if that connector is connected.
+   `capabilities`: `{"db": {}, "sample": {"images": true}, "downloads": true}`, and add `"mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}` only if that connector is connected.
 3. Keep the artifact URL as `ARTIFACT_URL`.
 
 ## Step 7 - Seed the database
@@ -149,7 +149,7 @@ When the student connected Google Calendar after the install ("חיברתי את
 
 1. Check the connector works (`list_calendars`). If not, tell them again how to connect it and stop.
 2. Find the timetable as in step 5 and keep its id as `TIMETABLE_CALENDAR_ID`. Rebuild `lessons` for each course from 14 days of events and `update` each `courses/m<moodleId>` with them. Set `timetableCalendarId` in `system/config`.
-3. The site: list its published files and republish the installed skill's `site/` to `ARTIFACT_URL` as in Updating step 4, this time with `capabilities` `{"db": {}, "sample": {}, "mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}}`.
+3. The site: list its published files and republish the installed skill's `site/` to `ARTIFACT_URL` as in Updating step 4, this time with `capabilities` `{"db": {}, "sample": {"images": true}, "downloads": true, "mcp": {"servers": [{"server": "Google Calendar", "tools": ["list_events"]}]}}`.
 4. The bot: in `~/.runi-desk/settings.json` set `CALENDAR` to true and `TIMETABLE_CALENDAR_ID`, refill `prompts/bot.md` as in step 8 (keeping the calendar blocks) and update the task with `mcp__scheduled-tasks__update_scheduled_task` (prompt only).
 5. Tell the student the timetable now comes from their calendar.
 
