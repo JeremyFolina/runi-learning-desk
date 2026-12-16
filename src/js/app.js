@@ -225,3 +225,19 @@
     if (!a || !a.matches("input, textarea, select")) SH.render();
   }, 60000);
 })();
+
+// ---------- the logo as the icon of the installed Mac app ----------
+(async function () {
+  const use = window.claude?.use;
+  const desktop = use ? await use("desktop").catch(() => null) : null;
+  if (!desktop) return;
+  try {
+    const blob = await fetch("img/icon-512.png").then((r) => r.blob());
+    const url = await new Promise((ok) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(fr.result);
+      fr.readAsDataURL(blob);
+    });
+    await desktop.app.dock.setIcon(url);
+  } catch {}
+})();
