@@ -4418,4 +4418,9 @@ a.mk-src:hover .mk-src-t, button.mk-src:hover .mk-src-t { text-decoration: under
 .hw-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:18px}
 #hw-text{width:100%;min-height:230px;resize:vertical;font:inherit;line-height:1.6}
 .hw-pg{width:100%;height:auto;aspect-ratio:1240/1754;border-radius:4px;box-shadow:0 1px 2px #0002,0 8px 24px #0002}
+.hw-types{align-self:center}
+#hw-umsg{margin:10px 0 0}
+#hw-umsg:empty{display:none}
+.hw-undo{border:0;background:none;padding:0;color:var(--accent,#1d3fa8);text-decoration:underline;font:inherit;cursor:pointer}
+#hw-text.drop{outline:2px dashed var(--accent,#1d3fa8);outline-offset:2px}
 

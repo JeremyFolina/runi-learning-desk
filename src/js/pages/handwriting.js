@@ -417,28 +417,158 @@
   }
 
   // ---------- photo of handwriting -> text ----------
-  async function scan(file) {
+  async function scan(files, what = "photo") {
     const s = SH.services.sample;
-    const msg = m.el.querySelector("#hw-msg");
+    const msg = m.el.querySelector("#hw-umsg");
     if (!s) return (msg.textContent = "הסריקה זמינה רק כשהאתר פתוח ב-Claude.");
     try {
       const lim = s.limits ? await s.limits() : { images: true };
       if (!lim.images) return (msg.textContent = "כאן אי אפשר לשלוח תמונות ל-Claude.");
     } catch {}
-    msg.textContent = "קורא את כתב היד…";
+    msg.textContent = what === "pdf" ? "ה-PDF סרוק כתמונה, אז Claude קורא אותו…" : "קורא את הטקסט שבתמונה…";
     try {
       const res = await s(
-        "בתמונה יש דף שנכתב ביד, בעברית ואולי גם באנגלית ובנוסחאות. העתק את כל הטקסט כפי שהוא כתוב, שורה אחר שורה, בלי להוסיף, לתקן או לסכם. כותרת כתוב בשורה שמתחילה ב-# , רשימה בשורות שמתחילות ב-- , טבלה בשורות עם | בין התאים, ונוסחאות בכתב רגיל (למשל x^2 או 1/(1-b)). אם מילה לא קריאה, כתוב [?]. החזר רק את הטקסט.",
-        { images: [file], cache: false }
+        (files.length > 1 ? "בתמונות יש עמודים של מסמך אחד, לפי הסדר. " : "") +
+        "בתמונה יש דף כתוב (ביד או בדפוס), בעברית ואולי גם באנגלית ובנוסחאות. העתק את כל הטקסט כפי שהוא כתוב, שורה אחר שורה, בלי להוסיף, לתקן או לסכם. כותרת כתוב בשורה שמתחילה ב-# , רשימה בשורות שמתחילות ב-- , טבלה בשורות עם | בין התאים, ונוסחאות בכתב רגיל (למשל x^2 או 1/(1-b)). אם מילה לא קריאה, כתוב [?]. החזר רק את הטקסט.",
+        { images: files, cache: false }
       );
-      const ta = m.el.querySelector("#hw-text");
       const t = String(res.text || "").trim();
-      if (!t) return (msg.textContent = "לא נמצא טקסט בתמונה.");
-      ta.value = (ta.value.trim() ? ta.value.trim() + "\n\n" : "") + t;
-      msg.textContent = "הטקסט מהתמונה נוסף לתיבה. אפשר לערוך אותו, להעתיק אותו או לכתוב ממנו דף.";
-      later();
+      if (!t) return (msg.textContent = "לא נמצא טקסט.");
+      setText(t, what === "pdf" ? "הטקסט מה-PDF" : "הטקסט מהתמונה");
     } catch (e) {
       msg.textContent = e && e.code === "not_granted" ? "צריך לאשר לאתר לשאול את Claude." : e && e.code === "rate_limited" ? "יותר מדי בקשות. נסה שוב בעוד דקה." : "הקריאה לא הצליחה. נסה תמונה חדה יותר.";
+    }
+  }
+
+  // ---------- a file (PDF, Word, text, picture) -> text in the box ----------
+  const libs = {};
+  function lib(name, src, global) {
+    libs[name] =
+      libs[name] ||
+      new Promise((res, rej) => {
+        if (window[global]) return res(window[global]);
+        const sc = document.createElement("script");
+        sc.src = src;
+        sc.onload = () => (window[global] ? res(window[global]) : rej(new Error("load")));
+        sc.onerror = () => {
+          libs[name] = null;
+          rej(new Error("load"));
+        };
+        document.head.appendChild(sc);
+      });
+    return libs[name];
+  }
+  let undo = null;
+  function setText(t, from) {
+    const ta = m.el.querySelector("#hw-text");
+    undo = ta.value;
+    ta.value = t;
+    try {
+      localStorage.setItem("mm-hw-text", t);
+    } catch {}
+    m.el.querySelector("#hw-umsg").innerHTML = `${U.esc(from)} נכנס לתיבה ונכתב בדפים למטה. אפשר לערוך אותו לפני הייצוא. <button class="hw-undo" id="hw-undo">החזר את הטקסט הקודם</button>`;
+    later();
+  }
+  // Word: headings, lists, tables and paragraphs, in the box's own marks
+  function fromHtml(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const out = [];
+    const txt = (el) => el.textContent.replace(/\s+/g, " ").trim();
+    doc.body.childNodes.forEach(function walk(n) {
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName;
+      if (/^H[1-6]$/.test(tag)) out.push("# " + txt(n));
+      else if (tag === "UL" || tag === "OL")
+        [...n.children].forEach((li, i) => {
+          const sub = [...li.querySelectorAll("ul,ol")];
+          sub.forEach((x) => x.remove());
+          out.push((tag === "OL" ? i + 1 + ". " : "- ") + txt(li));
+          sub.forEach(walk);
+        });
+      else if (tag === "TABLE") {
+        out.push("");
+        n.querySelectorAll("tr").forEach((tr) => out.push("| " + [...tr.children].map(txt).join(" | ") + " |"));
+        out.push("");
+      } else if (tag === "P") out.push(txt(n));
+      else n.childNodes.forEach(walk);
+    });
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  async function fromPdf(buf) {
+    const pdfjs = await lib("pdf", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "pdfjsLib");
+    // the reader's worker code runs on the page itself (a separate worker from another site is refused)
+    await lib("pdfw", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js", "pdfjsWorker");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjs.getDocument({ data: buf }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      // lines by their height on the page, top to bottom
+      const rows = new Map();
+      tc.items.forEach((it) => {
+        if (!it.str || !it.str.trim()) return;
+        const y = Math.round(it.transform[5] / 3) * 3;
+        if (!rows.has(y)) rows.set(y, []);
+        rows.get(y).push(it);
+      });
+      const lines = [...rows.entries()]
+        .sort((a, b) => b[0] - a[0])
+        .map(([, its]) => {
+          const heb = its.some((it) => isHeb(it.str));
+          its.sort((a, b) => (heb ? b.transform[4] - a.transform[4] : a.transform[4] - b.transform[4]));
+          return its
+            .map((it) => it.str)
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .replace(/ ([.,:;!?)])/g, "$1")
+            .replace(/(^|\s)([בהולמשכ]) ([A-Za-z0-9]+)-(?=\s|$)/g, "$1$2-$3")
+            .trim();
+        });
+      pages.push({ page, text: lines.join("\n") });
+    }
+    const text = pages.map((p) => p.text).join("\n\n").trim();
+    if (text.replace(/\s/g, "").length > 20 * pdf.numPages || text.length > 200) return { text };
+    // a scanned PDF has no text: send its first pages to Claude as pictures
+    const imgs = [];
+    for (const p of pages.slice(0, 6)) {
+      const vp = p.page.getViewport({ scale: 1.6 });
+      const cv = document.createElement("canvas");
+      cv.width = vp.width;
+      cv.height = vp.height;
+      await p.page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+      imgs.push(await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.85)));
+    }
+    return { imgs, more: pages.length > 6 };
+  }
+  async function importFile(f) {
+    const msg = m.el.querySelector("#hw-umsg");
+    const name = f.name.toLowerCase();
+    try {
+      if (f.type.startsWith("image/")) return scan([f]);
+      if (name.endsWith(".pdf")) {
+        msg.textContent = "קורא את ה-PDF…";
+        const r = await fromPdf(await f.arrayBuffer());
+        if (r.text) return setText(r.text, "הטקסט מה-PDF");
+        if (r.more) U.toast("ה-PDF סרוק, ו-Claude קורא את 6 העמודים הראשונים.");
+        return scan(r.imgs, "pdf");
+      }
+      if (name.endsWith(".docx")) {
+        msg.textContent = "קורא את קובץ ה-Word…";
+        const mammoth = await lib("word", "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js", "mammoth");
+        const r = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+        const t = fromHtml(r.value);
+        return t ? setText(t, "הטקסט מקובץ ה-Word") : (msg.textContent = "לא נמצא טקסט בקובץ.");
+      }
+      if (name.endsWith(".doc")) return (msg.textContent = "קובץ Word ישן (doc.) לא נקרא כאן. ב-Word: קובץ ← שמירה בשם ← Word Document (docx.), ואז להעלות שוב.");
+      if (/\.(txt|md|markdown|csv)$/.test(name) || f.type.startsWith("text/")) {
+        const t = (await f.text()).trim();
+        const rows = name.endsWith(".csv") ? t.split(/\r?\n/).map((l) => "| " + l.split(",").join(" | ") + " |").join("\n") : t;
+        return setText(rows, "הטקסט מהקובץ");
+      }
+      msg.textContent = "את סוג הקובץ הזה אי אפשר לקרוא. אפשר להעלות PDF, Word (docx), קובץ טקסט או תמונה.";
+    } catch (e) {
+      msg.textContent = e && e.message === "load" ? "לא הצלחתי לטעון את הכלי שקורא את הקובץ. בדוק את החיבור ונסה שוב." : "לא הצלחתי לקרוא את הקובץ. אם הוא נעול בסיסמה, צריך לפתוח אותו קודם.";
     }
   }
 
@@ -509,11 +639,13 @@
         </section>
         <section class="card hw-right">
           <div class="card-h"><h2>2. הטקסט</h2></div>
-          <p class="muted small hw-p">מקלידים או מדביקים, גם מ-Word או מתשובה של Claude. # לכותרת, - לרשימה, | בין תאים לטבלה.</p>
+          <p class="muted small hw-p">מקלידים, מדביקים או מעלים קובץ. # לכותרת, - לרשימה, | בין תאים לטבלה.</p>
           <textarea id="hw-text" class="inp" rows="9" aria-label="הטקסט שייכתב בכתב היד"></textarea>
           <div class="hw-btns">
-            <label class="btn"><input type="file" id="hw-photo" accept="image/*" hidden>צילום של כתב יד ← טקסט</label>
+            <label class="btn primary"><input type="file" id="hw-photo" accept=".pdf,.docx,.doc,.txt,.md,.csv,image/*" hidden>העלאת קובץ</label>
+            <span class="muted small hw-types">PDF, Word, קובץ טקסט, או צילום של דף כתוב. אפשר גם לגרור קובץ לתיבה.</span>
           </div>
+          <p class="small" id="hw-umsg" role="status"></p>
           <p class="small hw-miss" id="hw-miss"></p>
         </section>
       </div>
@@ -590,7 +722,31 @@
     host.querySelector("#hw-photo").addEventListener("change", (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = "";
-      if (f) scan(f);
+      if (f) importFile(f);
+    });
+    ta.addEventListener("dragover", (e) => {
+      if ([...(e.dataTransfer?.types || [])].includes("Files")) {
+        e.preventDefault();
+        ta.classList.add("drop");
+      }
+    });
+    ta.addEventListener("dragleave", () => ta.classList.remove("drop"));
+    ta.addEventListener("drop", (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      ta.classList.remove("drop");
+      if (!f) return;
+      e.preventDefault();
+      importFile(f);
+    });
+    host.querySelector("#hw-umsg").addEventListener("click", (e) => {
+      if (e.target.id !== "hw-undo" || undo == null) return;
+      ta.value = undo;
+      undo = null;
+      try {
+        localStorage.setItem("mm-hw-text", ta.value);
+      } catch {}
+      e.currentTarget.textContent = "הטקסט הקודם חזר.";
+      later();
     });
     host.querySelectorAll("[data-paper]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -621,7 +777,7 @@
   SH.pages.write = function () {
     queueMicrotask(mount);
     return `<div class="wrap stack hw-page">
-      <div class="mk-head">${U.spot("notes", "ill mk-pic")}<div><h1>כתב יד</h1><p class="muted">כל טקסט, בכתב היד שלך, כקובץ PDF לנוטביליטי. וגם להפך: צילום של דף כתוב הופך לטקסט.</p></div></div>
+      <div class="mk-head">${U.spot("notes", "ill mk-pic")}<div><h1>כתב יד</h1><p class="muted">כל טקסט או קובץ (PDF, Word, צילום), בכתב היד שלך, כקובץ PDF לנוטביליטי.</p></div></div>
       <div id="hw-host" data-keep></div>
     </div>`;
   };
